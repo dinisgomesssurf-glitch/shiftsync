@@ -25,3 +25,7 @@ npm test           # engine and adapter tests
 npm run typecheck  # TypeScript check of the engine
 npm run build      # production build
 ```
+
+## Working on this with Claude Code
+
+`CLAUDE.md` gives Claude Code the full context: how the code fits together, the rules to keep, and how to ship. `docs/PRODUCT.md` has the roadmap and pilot notes, `docs/DATABASE.md` the database reference. `.mcp.json` connects Claude Code to Supabase and Vercel (you sign in to each the first time). Shortcuts: `/ship` releases a branch, `/wake-db` wakes the database when it has gone to sleep.
