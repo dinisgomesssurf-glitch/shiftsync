@@ -1,0 +1,99 @@
+# ShiftSync — notes for Claude Code
+
+ShiftSync builds staff rotas for small cafés, bars and shops (5–30 staff, mostly part-timers). A manager describes their usual shifts, the team says when they can work, and one click produces a fair week that follows local labour law. The goal is a product Dinis can sell.
+
+- Live app: https://shiftsync-swart.vercel.app
+- Demo, no account needed: https://shiftsync-swart.vercel.app/demo (sample data, in memory, nothing saved)
+- Repo: github.com/dinisgomesssurf-glitch/shiftsync (default branch `main`)
+- Product, pilots and roadmap: `docs/PRODUCT.md`. Database reference: `docs/DATABASE.md`.
+
+## Working with Dinis
+
+- Dinis owns the product. He is a finance student, not a developer, and works on Windows. Explain changes in plain language: what changed for the user, not which function moved. Skip jargon, or explain it in a few words.
+- He decides product questions (what to build, pricing, wording a customer sees). Make technical calls yourself and say what you chose.
+- Ask before anything that touches production: applying a database migration, merging to `main` (which deploys), deploying the edge function, or deleting data. Everything else, just do it.
+- Conversation can be in English or Portuguese. Keep the app's own text in English for now (i18n is on the roadmap).
+
+## Stack
+
+React 19 + Vite, react-router 7, TanStack Query, Supabase (Postgres + Auth + Edge Functions, EU region), Vercel hosting. Plain JS for the UI. The scheduling engine is TypeScript (Vite compiles it; `tsc` only type-checks). No CSS framework: one hand-written design system.
+
+## Commands
+
+```
+npm install
+npm run dev         # http://localhost:5173  (demo at /demo)
+npm test            # vitest: engine + adapter tests (46 tests, must stay green)
+npm run typecheck   # tsc on src/engine
+npm run lint        # eslint
+npm run build       # production build into dist/
+```
+
+`.env` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. It is committed on purpose: the anon key is public (it ships in the browser bundle) and the Vercel build may rely on it. Never put a secret in it (service-role key, Resend key, Stripe key). Secrets go in Vercel or Supabase environment settings; personal overrides go in `.env.local` (ignored). Before untracking `.env`, confirm both variables exist in Vercel's project settings. The demo at `/demo` works without Supabase.
+
+## Code map
+
+| Path | What it is |
+| --- | --- |
+| `src/engine/` | The scheduling engine (TypeScript, no React, no Supabase). `generate.ts` builds a rota, `validate.ts` independently re-checks every hard rule, `rulePacks.ts` holds labour law per jurisdiction, `fixtures/` are real and synthetic test teams. |
+| `src/lib/engineAdapter.js` | Converts database rows ↔ engine input/output. Also `effectiveAvailability`, `openSlots`, `candidatesFor`, `checkWeek`. |
+| `src/lib/dates.js` | Date/time helpers. Dates are ISO strings `YYYY-MM-DD`, times `HH:MM`, weeks start Monday. |
+| `src/data/supabaseApi.js` | Every database call. Pages never import `supabase` directly. |
+| `src/data/demoApi.js` | Same interface, in memory, with a sample Montreal juice bar. Used when the URL starts with `/demo`. |
+| `src/data/hooks.js` | `useSession`, `useOrgData`, `useWeek`, `useAct` (run a change → toast → refresh queries). `api` is either the Supabase or demo API. |
+| `src/ui/` | Design system components (`kit.jsx`: Button, Input, Select, Switch, Dialog, Confirm, Menu…), `Icon`, `Toast`. |
+| `src/styles.css` | All styles and design tokens. |
+| `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
+| `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
+| `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
+
+Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?` and `/availability`. `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
+
+## How the important pieces work
+
+**Engine.** Stage A turns shift templates (`min` = must fill, `target` = nice to have) into one slot per person needed, adding legally required breaks. Stage B places people: required-on-shift rules first, then hardest slots first, a repair step for empty required slots, then seeded local search (simulated annealing). The output goes through `validateSchedule`, and anything that breaks a personal hard rule is left open rather than published. Every empty slot gets a plain-English reason. Same input + seed = same rota. A 30-person week takes about 160 ms. Presets: `balanced`, `cover_first`, `save_money`.
+
+**Availability** for one week, per person: rows in `availability` for that `week_start` win. Otherwise their usual week from `availability_default` applies. Otherwise, if `organizations.assume_available` is true, they count as free any time. A row with `00:00–00:00` means "any time that day".
+
+**Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
+
+**Roles.** `organization_members.role` is `admin` (shown as "Manager") or `member`. All access control is Row Level Security keyed on `is_org_member(org)` / `is_org_admin(org)`. Pay lives in `member_pay`, readable only by admins and the person themselves.
+
+## Rules to keep
+
+- **Engine changes:** add or update a test in `src/engine/__tests__`. The Phase 2 gate test (engine vs. old generator) must keep passing. Never weaken the validator to make a test pass.
+- **Labour law:** rule packs in `rulePacks.ts` are starting points, not legal advice. Every value must be checked by a local lawyer before launch in that jurisdiction. Cite a source in the commit when changing a value. Breaks are added automatically; overtime is a cost, never a hard limit.
+- **Privacy:** no real staff names or data in the repo (fixtures use pseudonyms; Quebec Law 25 and GDPR apply). Never log or print keys, and never commit a secret.
+- **UI:** build screens from `src/ui/kit.jsx` and the classes in `styles.css`; don't add inline-styled one-offs or new CSS frameworks. Use the tokens: plum ink `--ink`, tangerine action `--action`, warm paper `--paper`. Shift chips are coloured by time of day (`daypart()`). Fonts are Bricolage Grotesque (headings) and Figtree (body). The direction Dinis chose is "warm and friendly".
+- **Copy:** sentence case, plain verbs, address the user as "you". Buttons say what they do ("Build schedule", "Publish"). Errors say what happened and how to fix it. Avoid jargon such as "template", "constraint" or "org" in the interface; say "shift", "rule", "business".
+- **Mobile:** staff screens are phone-first. Check new screens at 390px wide.
+- **Data access:** every new database call goes in `supabaseApi.js` and gets a matching function in `demoApi.js`, so the demo keeps working.
+
+## Database
+
+Supabase project `goubymjacnemggyhmonu` (name `shiftsync`, region eu-west-2, free plan).
+
+- **It hibernates when idle.** If SQL calls time out while the dashboard says healthy, wake it with any REST request, e.g. open `https://goubymjacnemggyhmonu.supabase.co/rest/v1/organizations?select=id&limit=1&apikey=<publishable key>` in a browser, then retry. The `/wake-db` command describes this.
+- Migrations in `supabase/migrations/` start in November 2026. The original May 2026 schema (profiles, organizations, organization_members, join codes, etc.) was applied from the dashboard and exists only in the live database. To rebuild from scratch you'd first need a baseline dump (`supabase db dump --schema public`). Adding that baseline is an open task.
+- Write a new migration as a timestamped file in `supabase/migrations/`, test it locally if possible, then apply it with Dinis's OK (Supabase MCP `apply_migration` or `supabase db push`). Apply migrations **before** merging code that needs them.
+- After any schema change, run Supabase's security advisors. Expected leftovers: `check_username_available`, `is_org_member` and `is_org_admin` are callable by anon on purpose. "Leaked password protection" needs the Pro plan.
+- `SECURITY DEFINER` functions must set `search_path`. Anything using `gen_random_bytes` needs `public, extensions` (this broke business creation once).
+
+## Shipping
+
+1. Work on a branch, never directly on `main`.
+2. `npm test && npm run typecheck && npm run lint && npm run build` must all pass. CI (`.github/workflows/ci.yml`) runs the same on every pull request.
+3. Open a pull request. Vercel builds a preview for every branch. Preview URLs are protected; to show one to someone without a Vercel login, create a share link (Vercel MCP `get_access_to_vercel_url`; links last about 23 hours).
+4. Check UI changes in a browser: desktop and phone width, `/demo` in both Manager and Staff view.
+5. With Dinis's OK: apply any migration, then merge. Merging to `main` deploys production on Vercel.
+6. If the edge function changed, deploy it (Supabase MCP `deploy_edge_function`, `verify_jwt: true`).
+
+The `/ship` command walks through this.
+
+## Known gaps (see docs/PRODUCT.md for the full roadmap)
+
+- Not built yet: time-off requests screen (the table and engine support exist), shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, translations (EN/PT/FR first), billing, landing page, legal pages.
+- The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
+- `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
+- No baseline migration for the May 2026 schema (see Database).
