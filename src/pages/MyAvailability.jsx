@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
 import { addDaysISO, DAYS_LONG, fmtWeekRange, hhmm, parseISO, weekLabel, weekStartOf } from '../lib/dates'
-import { Button, LoadError, Segmented, Select, Spinner, Switch } from '../ui/kit'
+import { Button, LoadError, Segmented, Select, Spinner } from '../ui/kit'
 
 const ANY = { on: true, any: true, start: '09:00', end: '17:00' }
 const OFF = { on: false, any: true, start: '09:00', end: '17:00' }
@@ -19,7 +19,7 @@ export default function MyAvailability() {
   return (
     <div className="page page-narrow">
       <div className="page-head">
-        <div><h1>When can you work?</h1><p>Your manager builds the schedule from this.</p></div>
+        <div><h1>When can you work?</h1><p>Your schedule is built from this. The more often you&rsquo;re free, the more hours you can get.</p></div>
       </div>
       <div className="stack-lg">
         <Segmented label="Which availability" value={tab} onChange={setTab} options={[['usual', 'My usual week'], ['week', 'One week is different']]} />
@@ -39,15 +39,14 @@ function DayRows({ days, onChange, dates }) {
         <div key={i} className="avail-row">
           <div><b>{DAYS_LONG[i]}</b>{dates && <div className="small muted">{parseISO(dates[i]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>}</div>
           <div>
-            <Switch checked={d.on} onChange={on => set(i, { on })}><span className="sr-only">{DAYS_LONG[i]}: </span>{d.on ? 'I can work' : 'I can’t work'}</Switch>
-            {d.on && (
+            <Segmented label={DAYS_LONG[i]} value={!d.on ? 'off' : d.any ? 'any' : 'set'}
+              onChange={v => set(i, v === 'off' ? { on: false } : { on: true, any: v === 'any' })}
+              options={[['off', 'Can’t work'], ['any', 'Any time'], ['set', 'Between…']]} />
+            {d.on && !d.any && (
               <div className="times">
-                <Segmented label={`${DAYS_LONG[i]} hours`} value={d.any ? 'any' : 'set'} onChange={v => set(i, { any: v === 'any' })} options={[['any', 'Any time'], ['set', 'Only between']]} />
-                {!d.any && <>
-                  <input className="input" type="time" step="900" aria-label={`${DAYS_LONG[i]} from`} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
-                  <span className="muted">and</span>
-                  <input className="input" type="time" step="900" aria-label={`${DAYS_LONG[i]} until`} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
-                </>}
+                <input className="input" type="time" step="900" aria-label={`${DAYS_LONG[i]} from`} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
+                <span className="muted">and</span>
+                <input className="input" type="time" step="900" aria-label={`${DAYS_LONG[i]} until`} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
               </div>
             )}
           </div>
@@ -65,7 +64,7 @@ function UsualWeek({ orgId, userId, rows }) {
   const save = () => act(() => api.saveUsualWeek(orgId, userId, days.flatMap((d, i) => (d.on ? [{ weekday: i, ...toTimes(d) }] : []))), { done: 'Usual week saved', refresh: ['org'] })
   return (
     <div className="stack">
-      {!rows.length && <div className="note note-warn">You haven&rsquo;t set this yet. Switch off the days you can&rsquo;t work, then save.</div>}
+      {!rows.length && <div className="note note-warn">You haven&rsquo;t set this yet. Mark the days you can&rsquo;t work, then save.</div>}
       <p className="muted">Set this once. It repeats every week until you change it.</p>
       <DayRows days={days} onChange={setDays} />
       <div><Button variant="primary" size="lg" onClick={save} disabled={!dirty}>{dirty ? 'Save my usual week' : 'Saved'}</Button></div>

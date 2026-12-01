@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, IS_DEMO, useAct, useApp, useOrgData } from '../data/hooks'
 import { RULE_PACKS } from '../lib/engineAdapter'
 import { DAYS, daypart, hhmm, timeRange } from '../lib/dates'
-import { Button, Confirm, DayPicker, Dialog, Input, LoadError, Select, Spinner, Switch } from '../ui/kit'
+import { Button, Confirm, DayPicker, Dialog, Input, LoadError, More, Select, Spinner, Switch } from '../ui/kit'
 import HoursEditor from '../ui/HoursEditor'
 
 export default function Settings() {
@@ -14,7 +14,7 @@ export default function Settings() {
   useEffect(() => { if (q.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView() }, [q.data, hash])
   if (q.error) return <LoadError error={q.error} retry={q.refetch} />
   if (!q.data) return <Spinner />
-  const sections = [['shifts', 'Shifts'], ['hours', 'Opening hours'], ['business', 'Business'], ['scheduling', 'Scheduling'], ...(IS_DEMO ? [] : [['danger', 'Delete']])]
+  const sections = [['shifts', 'Shifts'], ['hours', 'Opening hours'], ['business', 'Business'], ['scheduling', 'Your team'], ...(IS_DEMO ? [] : [['danger', 'Delete']])]
   return (
     <div className="page" style={{ maxWidth: 980 }}>
       <div className="page-head"><div><h1>Settings</h1></div></div>
@@ -109,9 +109,9 @@ function ShiftTemplateDialog({ orgId, group, roles, onClose }) {
         <div className="field"><span className="label">On</span><DayPicker value={days} onChange={setDays} labels={DAYS} /></div>
         <div className="field-row">
           <Input label="People needed" type="number" min="0" max="30" value={f.min} onChange={set('min')} />
-          <Input label="Extra if possible" type="number" min="0" max="30" value={f.extra} onChange={set('extra')} hint="Added when someone is free and it fits the budget." />
+          <Input label="Extra people if free" type="number" min="0" max="30" value={f.extra} onChange={set('extra')} hint="Added when someone is free and it fits the budget." />
         </div>
-        {roles.length > 0 && <Select label="Role" value={f.role_id} onChange={set('role_id')}><option value="">Anyone</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</Select>}
+        {roles.length > 0 && <Select label="Skill needed" value={f.role_id} onChange={set('role_id')}><option value="">Anyone</option>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</Select>}
         {err && <div className="note note-bad" role="alert">{err}</div>}
       </div>
     </Dialog>
@@ -171,21 +171,24 @@ function SchedulingSection({ data }) {
   const [budget, setBudget] = useState(o.labor_budget ?? '')
   return (
     <section id="scheduling" className="card stack">
-      <h2>Scheduling</h2>
-      <Select label="When ShiftSync builds a week, it should" value={o.generation_preset || 'balanced'} onChange={e => save({ generation_preset: e.target.value })}>
-        <option value="balanced">Balance cover, fair hours and cost</option>
-        <option value="cover_first">Fill every shift it can, extras included</option>
-        <option value="save_money">Keep wages down and skip extras</option>
-      </Select>
-      <div className="field-row">
-        <Input label={`Weekly wage budget (${o.currency || 'EUR'})`} type="number" min="0" step="10" placeholder="No budget" value={budget} onChange={e => setBudget(e.target.value)}
-          onBlur={() => { const v = budget === '' ? null : Number(budget); if (v !== (o.labor_budget == null ? null : Number(o.labor_budget))) save({ labor_budget: v }) }} hint="Needs hourly pay set for your team." />
-        <Select label="Fewest people on while open" value={o.min_staff_while_open ?? 0} onChange={e => save({ min_staff_while_open: Number(e.target.value) })} hint="You get a warning when a week dips below this.">
-          <option value={0}>No minimum</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
-        </Select>
-      </div>
-      <Switch checked={o.assume_available !== false} onChange={v => save({ assume_available: v })}>Treat people who haven&rsquo;t set availability as free any time</Switch>
+      <h2>Your team</h2>
       <Switch checked={o.staff_see_team !== false} onChange={v => save({ staff_see_team: v })}>Let the team see each other&rsquo;s shifts</Switch>
+      <Switch checked={o.assume_available !== false} onChange={v => save({ assume_available: v })}>Treat people who haven&rsquo;t said when they can work as free any time</Switch>
+      <More title="How schedules are built" hint="Fine as they are for most businesses">
+        <Select label="When ShiftSync builds a week, it should" value={o.generation_preset || 'balanced'} onChange={e => save({ generation_preset: e.target.value })}>
+          <option value="balanced">Balance cover, fair hours and cost</option>
+          <option value="cover_first">Fill every shift it can, extras included</option>
+          <option value="save_money">Keep wages down and skip extras</option>
+        </Select>
+        <div className="field-row">
+          <Input label={`Weekly wage budget (${o.currency || 'EUR'})`} type="number" min="0" step="10" placeholder="No budget" value={budget} onChange={e => setBudget(e.target.value)}
+            onBlur={() => { const v = budget === '' ? null : Number(budget); if (v !== (o.labor_budget == null ? null : Number(o.labor_budget))) save({ labor_budget: v }) }} hint="Needs hourly pay set for your team." />
+          <Select label="Fewest people on while open" value={o.min_staff_while_open ?? 0} onChange={e => save({ min_staff_while_open: Number(e.target.value) })} hint="You get a warning when a week dips below this.">
+            <option value={0}>No minimum</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+          </Select>
+        </div>
+        <p className="small muted">Hours are shared by availability: people who are free more often get more hours, up to what they&rsquo;d like.</p>
+      </More>
     </section>
   )
 }
