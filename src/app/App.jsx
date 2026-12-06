@@ -11,6 +11,7 @@ import Team from '../pages/Team'
 import Settings from '../pages/Settings'
 import MyShifts from '../pages/MyShifts'
 import MyAvailability from '../pages/MyAvailability'
+import TimeOff from '../pages/TimeOff'
 
 const remember = { get: () => { try { return localStorage.getItem('shiftsync.org') } catch { return null } }, set: v => { try { localStorage.setItem('shiftsync.org', v) } catch { /* private mode */ } } }
 
@@ -50,6 +51,7 @@ function SignedIn({ profile }) {
             <Route path="/settings" element={manager(<Settings />)} />
             <Route path="/shifts/:week?" element={<MyShifts />} />
             <Route path="/availability" element={<MyAvailability />} />
+            <Route path="/time-off" element={<TimeOff />} />
             <Route path="*" element={<Navigate to={home} replace />} />
           </Route>
         </Routes>

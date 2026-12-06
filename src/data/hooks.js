@@ -41,6 +41,10 @@ export function useOrgData(orgId) {
 export function useWeek(orgId, weekStart) {
   return useQuery({ queryKey: ['week', orgId, weekStart], queryFn: () => api.getWeek(orgId, weekStart), enabled: !!orgId && !!weekStart })
 }
+/** Shifts of the whole business between two dates (managers: to spot clashes with time off). */
+export function useShiftsBetween(orgId, from, to, enabled = true) {
+  return useQuery({ queryKey: ['shiftsBetween', orgId, from, to], queryFn: () => api.shiftsBetween(orgId, from, to), enabled: enabled && !!orgId && !!from && !!to })
+}
 
 /**
  * Runs a change, shows what happened, refreshes what's on screen.

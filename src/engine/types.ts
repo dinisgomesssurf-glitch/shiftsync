@@ -80,6 +80,8 @@ export interface TimeOff {
   memberId: string
   startDate: ISODate
   endDate: ISODate // inclusive
+  /** Both block scheduling. A request still waiting for an answer is 'pending'. Default 'approved'. */
+  status?: 'approved' | 'pending'
 }
 
 export interface OpeningHours {

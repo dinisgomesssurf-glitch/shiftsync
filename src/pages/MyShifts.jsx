@@ -4,6 +4,7 @@ import { useApp, useOrgData, useWeek } from '../data/hooks'
 import { addDaysISO, DAYS, daypart, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, todayISO, weekLabel, weekStartOf } from '../lib/dates'
 import { Button, IconButton, LoadError, Segmented, Spinner, Tag } from '../ui/kit'
 import WeekGrid from './schedule/WeekGrid'
+import { timeOffOn } from '../lib/timeOff'
 
 export default function MyShifts() {
   const { org, profile } = useApp()
@@ -20,6 +21,7 @@ export default function MyShifts() {
   const shifts = published ? weekQ.data.shifts : []
   const mine = shifts.filter(s => s.user_id === profile.id)
   const hours = mine.reduce((a, s) => a + (spanMinutes(s.start_time, s.end_time) - (s.break_minutes || 0)) / 60, 0)
+  const myTimeOff = (orgQ.data.timeOff || []).filter(t => t.user_id === profile.id)
   const canSeeTeam = orgQ.data.org.staff_see_team !== false
   const today = todayISO()
   const go = n => navigate(`/shifts/${addDaysISO(weekStart, n * 7)}`)
@@ -50,11 +52,14 @@ export default function MyShifts() {
             {DAYS.map((d, i) => {
               const date = addDaysISO(weekStart, i)
               const day = mine.filter(s => s.date === date).sort((a, b) => a.start_time.localeCompare(b.start_time))
+              const away = timeOffOn(myTimeOff, profile.id, date)
               return (
-                <div key={d} className={`day-card${day.length ? '' : ' rest'}`} style={date === today ? { boxShadow: 'inset 4px 0 0 var(--action)' } : undefined}>
+                <div key={d} className={`day-card${day.length ? '' : ' rest'}${away === 'approved' ? ' away' : ''}`} style={date === today ? { boxShadow: 'inset 4px 0 0 var(--action)' } : undefined}>
                   <div className="d"><b>{parseISO(date).getDate()}</b><span>{d}</span></div>
                   <div className="grow stack" style={{ gap: 6 }}>
-                    {day.length === 0 ? <span>Day off</span> : day.map(s => {
+                    {day.length === 0 && <span>{away === 'approved' ? 'Time off' : 'Day off'}</span>}
+                    {day.length > 0 && away === 'approved' && <span className="small away-note">You have time off this day. Ask your manager about this shift.</span>}
+                    {day.map(s => {
                       const others = canSeeTeam ? withMe(s) : []
                       return (
                         <div key={s.id} className={`chip ${daypart(s.start_time, s.end_time)}`} style={{ padding: '10px 12px', fontSize: 16 }}>
