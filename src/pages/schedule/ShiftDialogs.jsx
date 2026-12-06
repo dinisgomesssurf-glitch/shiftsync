@@ -68,7 +68,7 @@ export function ShiftDialog({ ctx, shifts, shift, memberId, date, getScheduleId,
         {problems.length > 0 && (
           <div className="note note-warn" role="status"><div><b>Heads up for {person?.name.split(' ')[0]}</b>{problems.map((p, i) => <div key={i}>{p.message}</div>)}</div></div>
         )}
-        {editing && <Switch checked={locked} onChange={setLocked}>Keep this shift when rebuilding the week</Switch>}
+        {editing && <Switch checked={locked} onChange={setLocked}>Pin this shift, so starting the week over keeps it</Switch>}
       </div>
     </Dialog>
   )

@@ -19,7 +19,7 @@ Independent cafés, restaurants, bars and shops with 5–30 staff, mostly part-t
 | Shift model | Shift templates by default ("Opening 08:30–14:00, 2 people"). A flexible demand curve is a later, advanced option. |
 | Pricing (to validate) | Flat price per location with a staff limit, not per user. A larger package above 25 staff. Check competitor prices before fixing numbers. |
 | Team visibility | The owner decides whether staff see the whole team or only their own shifts. Default: whole team. |
-| Fairness | "Fair" means close to each person's target hours, not equal shares. |
+| Fairness | Hours follow availability: the more useful availability someone offers, the bigger their share, up to the hours they'd like. Leftover hours go to whoever still has room. Staff are told this on the availability screen. (Dec 2026; replaces "close to target hours".) |
 | Minimum staff | Owner sets the fewest people while open; 1 is a valid, deliberate choice. |
 | Trial shifts | New hires do trial shifts (kind `trial`) that don't count towards cover and must overlap a senior colleague. |
 | Visual style | Warm and friendly. Personal mode was removed. |

@@ -7,7 +7,7 @@ import { pendingInWeek, fmtRange } from '../lib/timeOff'
 import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
-import WeekGrid, { Legend } from './schedule/WeekGrid'
+import WeekGrid from './schedule/WeekGrid'
 import { AssignDialog, ShiftDialog } from './schedule/ShiftDialogs'
 
 const MONEY = { EUR: '€', CAD: '$', USD: '$', GBP: '£' }
@@ -112,17 +112,17 @@ export default function Schedule() {
         {hasShifts && (
           <div className="row">
             <Menu items={[
-              { label: 'Fill the gaps only', icon: 'spark', onClick: () => build('gaps') },
-              { label: 'Rebuild the whole week', icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
+              { label: 'Fill empty shifts', icon: 'spark', onClick: () => build('gaps') },
+              { label: 'Start the week over', icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
               published && 'divider',
               published && { label: 'Email the team again', icon: 'send', onClick: async () => { const r = await api.notify(schedule.id, 'updated'); toast(r?.sent ? `Emailed ${r.sent} people.` : 'No emails were sent.') } },
               published && { label: 'Unpublish', onClick: () => act(() => api.setPublished(schedule.id, false), { done: 'Unpublished. Your team no longer sees this week.', refresh: ['week'] }) },
               'divider',
               { label: 'Clear this week', icon: 'trash', danger: true, onClick: () => setDialog({ type: 'clear' }) },
-            ]} trigger={p => <Button {...p} disabled={building}>{building ? 'Building…' : 'Rebuild'}<Icon name="down" size={16} /></Button>} />
+            ]} trigger={p => <Button {...p} disabled={building}>{building ? 'Building…' : 'Build again'}<Icon name="down" size={16} /></Button>} />
             {published
               ? <Tag kind="good"><Icon name="check" size={14} />Published</Tag>
-              : <Button variant="primary" icon="send" onClick={publish}>Publish</Button>}
+              : <Button variant="primary" icon="send" onClick={() => (requiredOpen.length ? setDialog({ type: 'publish' }) : publish())}>Publish</Button>}
           </div>
         )}
       </div>
@@ -160,15 +160,13 @@ export default function Schedule() {
           <div>
             <div className="stats">
               <Tag kind={requiredOpen.length ? 'bad' : 'good'}>{requiredOpen.length ? `${requiredOpen.length} shift${requiredOpen.length > 1 ? 's' : ''} to fill` : 'Every shift covered'}</Tag>
-              <Tag><span className="num">{fmtHours(totalHours)}</span> planned</Tag>
-              {cost != null && <Tag>About {MONEY[d.org.currency] || ''}{Math.round(cost).toLocaleString()} in wages</Tag>}
-              {!published && <Tag kind="action">Draft, only you can see it</Tag>}
+              <Tag><span className="num">{fmtHours(totalHours)}</span>{cost != null && <> · about {MONEY[d.org.currency] || ''}{Math.round(cost).toLocaleString()}</>}</Tag>
+              {!published && <Tag kind="action">Only you can see this until you publish</Tag>}
             </div>
             <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles} timeOff={d.timeOff}
               onAdd={(memberId, date) => setDialog({ type: 'shift', memberId, date })}
               onEdit={shift => setDialog({ type: 'shift', shift })}
               onAssign={slot => setDialog({ type: 'assign', slot })} />
-            <Legend />
           </div>
 
           {issues.length > 0 && (
@@ -191,7 +189,8 @@ export default function Schedule() {
 
       {dialog?.type === 'shift' && <ShiftDialog ctx={ctx} shifts={shifts} shift={dialog.shift} memberId={dialog.memberId} date={dialog.date} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
       {dialog?.type === 'assign' && <AssignDialog ctx={ctx} shifts={shifts} slot={dialog.slot} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'rebuild' && <Confirm title="Rebuild the whole week?" confirmLabel="Rebuild" onConfirm={() => build('all')} onClose={() => setDialog(null)}>This replaces every shift except the ones you locked.</Confirm>}
+      {dialog?.type === 'rebuild' && <Confirm title="Start the week over?" confirmLabel="Start over" onConfirm={() => build('all')} onClose={() => setDialog(null)}>ShiftSync builds the week again from scratch. Shifts you pinned stay where they are.</Confirm>}
+      {dialog?.type === 'publish' && <Confirm title={`${requiredOpen.length} ${requiredOpen.length === 1 ? 'shift has' : 'shifts have'} nobody yet`} confirmLabel="Publish anyway" onConfirm={publish} onClose={() => setDialog(null)}>Your team sees the week as it is. You can fill the empty shifts later and they&rsquo;ll see the change.</Confirm>}
       {dialog?.type === 'clear' && <Confirm title="Clear this week?" confirmLabel="Clear week" onClose={() => setDialog(null)}
         onConfirm={() => act(() => api.saveSchedule(schedule.id, [], schedule.version), { done: 'Week cleared', refresh: ['week'] })}>Every shift in this week is removed. This can&rsquo;t be undone.</Confirm>}
     </div>
