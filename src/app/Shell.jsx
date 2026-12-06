@@ -2,6 +2,8 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api, IS_DEMO, useApp } from '../data/hooks'
 import { Avatar, Menu, Segmented } from '../ui/kit'
 import Icon from '../ui/Icon'
+import LanguageSwitch, { languageMenuItem } from '../ui/LanguageSwitch'
+import { t, useI18n } from '../i18n'
 
 export function Brand() {
   return (
@@ -17,21 +19,24 @@ export function Brand() {
 export default function Shell() {
   const { profile, orgs, org, isManager, setOrgId } = useApp()
   const navigate = useNavigate()
+  const { locale, setLocale } = useI18n()
   const links = isManager
-    ? [['/schedule', 'calendar', 'Schedule'], ['/team', 'team', 'Team'], ['/settings', 'settings', 'Settings']]
-    : [['/shifts', 'shifts', 'My shifts'], ['/availability', 'clock', 'Availability']]
+    ? [['/schedule', 'calendar', t('nav.schedule')], ['/team', 'team', t('nav.team')], ['/settings', 'settings', t('nav.settings')]]
+    : [['/shifts', 'shifts', t('nav.myShifts')], ['/availability', 'clock', t('nav.availability')]]
 
   const orgItems = [
-    { heading: 'Your businesses' },
+    { heading: t('shell.yourBusinesses') },
     ...orgs.map(o => ({ label: o.name + (o.id === org.id ? '  ✓' : ''), onClick: () => { setOrgId(o.id); navigate('/') } })),
     'divider',
-    { label: 'Add or join a business', icon: 'plus', onClick: () => navigate('/welcome') },
+    { label: t('shell.addBusiness'), icon: 'plus', onClick: () => navigate('/welcome') },
   ]
   const userItems = [
-    isManager && { label: 'My shifts', icon: 'shifts', onClick: () => navigate('/shifts') },
-    isManager && { label: 'My availability', icon: 'clock', onClick: () => navigate('/availability') },
+    isManager && { label: t('nav.myShifts'), icon: 'shifts', onClick: () => navigate('/shifts') },
+    isManager && { label: t('nav.myAvailability'), icon: 'clock', onClick: () => navigate('/availability') },
     isManager && 'divider',
-    { label: 'Sign out', onClick: () => api.signOut() },
+    languageMenuItem(locale, setLocale),
+    'divider',
+    { label: t('shell.signOut'), onClick: () => api.signOut() },
   ]
   const orgButton = p => <button type="button" className="org-btn" {...p}><span className="name">{org.name}</span><Icon name="down" size={16} /></button>
 
@@ -41,14 +46,14 @@ export default function Shell() {
       <aside className="side">
         <Brand />
         <Menu align="left" items={orgItems} trigger={orgButton} />
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label={t('nav.main')}>
           {links.map(([to, icon, label]) => <NavLink key={to} to={to}><Icon name={icon} />{label}</NavLink>)}
         </nav>
         <div className="side-foot">
           <Menu align="left" up items={userItems} trigger={p => (
             <button type="button" className="user-btn" {...p}>
               <Avatar name={profile.name} id={profile.id} />
-              <span className="grow"><b style={{ display: 'block', fontSize: 14 }}>{profile.name}</b><span className="small muted">{isManager ? 'Manager' : 'Team member'}</span></span>
+              <span className="grow"><b style={{ display: 'block', fontSize: 14 }}>{profile.name}</b><span className="small muted">{isManager ? t('role.manager') : t('role.member')}</span></span>
             </button>
           )} />
         </div>
@@ -57,12 +62,12 @@ export default function Shell() {
       <div style={{ minWidth: 0 }}>
         <header className="mobile-top">
           <Menu align="left" items={orgItems} trigger={orgButton} />
-          <Menu items={userItems} trigger={p => <button type="button" className="icon-btn" aria-label="Account" {...p}><Avatar name={profile.name} id={profile.id} /></button>} />
+          <Menu items={userItems} trigger={p => <button type="button" className="icon-btn" aria-label={t('shell.account')} {...p}><Avatar name={profile.name} id={profile.id} /></button>} />
         </header>
         <main className="main"><Outlet /></main>
       </div>
 
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label={t('nav.main')}>
         {links.map(([to, icon, label]) => <NavLink key={to} to={to}><Icon name={icon} size={22} />{label}</NavLink>)}
       </nav>
     </div>
@@ -74,9 +79,10 @@ function DemoBar() {
   const navigate = useNavigate()
   return (
     <div className="demo-bar">
-      <span>Demo with sample data. Nothing is saved.</span>
-      <Segmented label="View as" value={isManager ? 'm' : 's'} options={[['m', 'Manager view'], ['s', 'Staff view']]}
+      <span>{t('demo.bar')}</span>
+      <Segmented label={t('demo.viewAs')} value={isManager ? 'm' : 's'} options={[['m', t('demo.manager')], ['s', t('demo.staff')]]}
         onChange={v => { api.demoSwitchUser(v === 'm' ? 'maya' : 'zoe'); navigate('/') }} />
+      <LanguageSwitch />
     </div>
   )
 }

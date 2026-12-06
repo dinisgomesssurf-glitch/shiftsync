@@ -55,7 +55,7 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 - [ ] iCal feed per person; PDF/print rota; CSV of hours for payroll.
 - [ ] Availability deadline and reminder emails; "who hasn't set availability" view for managers.
 - [ ] Owner vs. manager roles; optional approval step before publishing.
-- [ ] Translations: EN, PT, FR (Canadian French for Quebec).
+- [ ] Translations: EN, PT, FR (Canadian French for Quebec). Canadian French first version done (Dec 2026), pending native review of `NEEDS_REVIEW` strings; emails still English; PT not started.
 - [ ] Gate: both pilots use it for 4 weeks in a row.
 
 ## Phase 4 — commercial

@@ -27,7 +27,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
   for (const p of assigned) {
     const id = p.shift.memberId as string
     if (!memberById.has(id)) {
-      v.push({ code: 'unknown_member', shiftIds: [p.shift.id], memberId: id, message: `Shift ${p.shift.id} is assigned to an unknown member.` })
+      v.push({ code: 'unknown_member', shiftIds: [p.shift.id], memberId: id, params: { shiftId: p.shift.id }, message: `Shift ${p.shift.id} is assigned to an unknown member.` })
       continue
     }
     if (!byMember.has(id)) byMember.set(id, [])
@@ -39,17 +39,17 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
   for (const { shift } of placed) {
     const span = shiftSpan(shift)
     if (input.minShiftHours && span < input.minShiftHours * 60)
-      v.push({ code: 'shift_too_short', shiftIds: [shift.id], memberId: shift.memberId, message: `${name(shift.memberId)}'s ${shift.date} shift is ${fmtHours(span)}, under the ${input.minShiftHours}h minimum.` })
+      v.push({ code: 'shift_too_short', shiftIds: [shift.id], memberId: shift.memberId, params: { name: name(shift.memberId), date: shift.date, minutes: span, limit: input.minShiftHours }, message: `${name(shift.memberId)}'s ${shift.date} shift is ${fmtHours(span)}, under the ${input.minShiftHours}h minimum.` })
     if (input.maxShiftHours && span > input.maxShiftHours * 60)
-      v.push({ code: 'shift_too_long', shiftIds: [shift.id], memberId: shift.memberId, message: `${name(shift.memberId)}'s ${shift.date} shift is ${fmtHours(span)}, over the ${input.maxShiftHours}h maximum.` })
+      v.push({ code: 'shift_too_long', shiftIds: [shift.id], memberId: shift.memberId, params: { name: name(shift.memberId), date: shift.date, minutes: span, limit: input.maxShiftHours }, message: `${name(shift.memberId)}'s ${shift.date} shift is ${fmtHours(span)}, over the ${input.maxShiftHours}h maximum.` })
     const needBreak = requiredBreakMinutes(pack, span)
     if (needBreak > (shift.breakMinutes || 0))
-      v.push({ code: 'break_required', shiftIds: [shift.id], memberId: shift.memberId, params: { required: needBreak, planned: shift.breakMinutes || 0 },
+      v.push({ code: 'break_required', shiftIds: [shift.id], memberId: shift.memberId, params: { required: needBreak, planned: shift.breakMinutes || 0, name: name(shift.memberId), date: shift.date, start: shift.start, end: shift.end },
         message: `${name(shift.memberId)}'s ${shift.date} ${shift.start}–${shift.end} shift (${fmtHours(span)}) needs a ${needBreak}-min break under ${pack.name} rules.` })
     if (shift.memberId && shift.roleId) {
       const m = memberById.get(shift.memberId)
       if (m?.roleIds && !m.roleIds.includes(shift.roleId))
-        v.push({ code: 'missing_role', shiftIds: [shift.id], memberId: shift.memberId, message: `${name(shift.memberId)} doesn't have the role for their ${shift.date} shift.` })
+        v.push({ code: 'missing_role', shiftIds: [shift.id], memberId: shift.memberId, params: { name: name(shift.memberId), date: shift.date }, message: `${name(shift.memberId)} doesn't have the role for their ${shift.date} shift.` })
     }
   }
 
@@ -59,9 +59,9 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
     const avail = (input.availability || []).filter(a => a.memberId === memberId).map(a => shiftInterval(a, periodStart))
     for (const p of list) {
       if (off.some(t => p.shift.date >= t.startDate && p.shift.date <= t.endDate))
-        v.push({ code: 'time_off', shiftIds: [p.shift.id], memberId, message: `${name(memberId)} is on approved time off on ${p.shift.date}.` })
+        v.push({ code: 'time_off', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date }, message: `${name(memberId)} is on approved time off on ${p.shift.date}.` })
       else if (input.checkAvailability !== false && !isCovered(p.iv, avail))
-        v.push({ code: 'unavailable', shiftIds: [p.shift.id], memberId, message: `${name(memberId)} isn't available for all of ${p.shift.date} ${p.shift.start}–${p.shift.end}.` })
+        v.push({ code: 'unavailable', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date, start: p.shift.start, end: p.shift.end }, message: `${name(memberId)} isn't available for all of ${p.shift.date} ${p.shift.start}–${p.shift.end}.` })
     }
   }
 
@@ -71,7 +71,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
     // Double booking
     for (let i = 0; i < list.length; i++)
       for (let j = i + 1; j < list.length && list[j].iv.s < list[i].iv.e; j++)
-        v.push({ code: 'overlap', shiftIds: [list[i].shift.id, list[j].shift.id], memberId, message: `${m.name} is booked on two overlapping shifts (${list[i].shift.date} ${list[i].shift.start} and ${list[j].shift.date} ${list[j].shift.start}).` })
+        v.push({ code: 'overlap', shiftIds: [list[i].shift.id, list[j].shift.id], memberId, params: { name: m.name, date: list[i].shift.date, start: list[i].shift.start, date2: list[j].shift.date, start2: list[j].shift.start }, message: `${m.name} is booked on two overlapping shifts (${list[i].shift.date} ${list[i].shift.start} and ${list[j].shift.date} ${list[j].shift.start}).` })
 
     // Rest between shifts on different days. Split shifts on the same day are allowed.
     if (pack.minRestHours != null) {
@@ -79,7 +79,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
         const prev = list[i - 1], cur = list[i]
         const gap = cur.iv.s - prev.iv.e
         if (gap >= 0 && gap < pack.minRestHours * 60 && cur.shift.date !== prev.shift.date)
-          v.push({ code: 'min_rest', shiftIds: [prev.shift.id, cur.shift.id], memberId, params: { gapMinutes: gap, required: pack.minRestHours },
+          v.push({ code: 'min_rest', shiftIds: [prev.shift.id, cur.shift.id], memberId, params: { gapMinutes: gap, required: pack.minRestHours, name: m.name, date: prev.shift.date, date2: cur.shift.date },
             message: `${m.name} gets ${fmtHours(gap)} rest between ${prev.shift.date} and ${cur.shift.date}; ${pack.name} requires ${pack.minRestHours}h.` })
       }
     }
@@ -94,7 +94,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
     if (pack.maxDailyHours != null)
       for (const [date, d] of perDay)
         if (d.min > pack.maxDailyHours * 60)
-          v.push({ code: 'max_daily_hours', shiftIds: d.ids, memberId, message: `${m.name} works ${fmtHours(d.min)} on ${date}; the ${pack.name} limit is ${pack.maxDailyHours}h.` })
+          v.push({ code: 'max_daily_hours', shiftIds: d.ids, memberId, params: { name: m.name, date, minutes: d.min, limit: pack.maxDailyHours }, message: `${m.name} works ${fmtHours(d.min)} on ${date}; the ${pack.name} limit is ${pack.maxDailyHours}h.` })
 
     // Weekly hours: rolling 7-day windows starting at periodStart
     const days = daysBetween(periodStart, periodEnd) + 1
@@ -104,12 +104,12 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
       const min = inWeek.reduce((s, p) => s + workedMinutes(p.shift), 0)
       const ids = inWeek.map(p => p.shift.id)
       if (pack.maxWeeklyHours != null && min > pack.maxWeeklyHours * 60)
-        v.push({ code: 'max_weekly_hours', shiftIds: ids, memberId, message: `${m.name} works ${fmtHours(min)} in the week of ${from}; the ${pack.name} limit is ${pack.maxWeeklyHours}h.` })
+        v.push({ code: 'max_weekly_hours', shiftIds: ids, memberId, params: { name: m.name, date: from, minutes: min, limit: pack.maxWeeklyHours }, message: `${m.name} works ${fmtHours(min)} in the week of ${from}; the ${pack.name} limit is ${pack.maxWeeklyHours}h.` })
       if (m.maxHours != null && min > m.maxHours * 60)
-        v.push({ code: 'contract_max_hours', shiftIds: ids, memberId, message: `${m.name} works ${fmtHours(min)} in the week of ${from}; their contract maximum is ${m.maxHours}h.` })
+        v.push({ code: 'contract_max_hours', shiftIds: ids, memberId, params: { name: m.name, date: from, minutes: min, limit: m.maxHours }, message: `${m.name} works ${fmtHours(min)} in the week of ${from}; their contract maximum is ${m.maxHours}h.` })
       const maxShiftsRule = (input.rules || []).find(r => r.type === 'max_shifts_week' && r.memberId === memberId)
       if (maxShiftsRule && maxShiftsRule.type === 'max_shifts_week' && inWeek.length > maxShiftsRule.max)
-        v.push({ code: 'max_shifts_week', shiftIds: ids, memberId, message: `${m.name} has ${inWeek.length} shifts in the week of ${from}; their maximum is ${maxShiftsRule.max}.` })
+        v.push({ code: 'max_shifts_week', shiftIds: ids, memberId, params: { name: m.name, date: from, count: inWeek.length, limit: maxShiftsRule.max }, message: `${m.name} has ${inWeek.length} shifts in the week of ${from}; their maximum is ${maxShiftsRule.max}.` })
 
       // Weekly rest: longest gap inside the window, counting the window edges.
       if (pack.weeklyRestHours != null && inWeek.length) {
@@ -118,7 +118,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
         for (const p of inWeek) { best = Math.max(best, p.iv.s - pos); pos = Math.max(pos, p.iv.e) }
         best = Math.max(best, we - pos)
         if (best < pack.weeklyRestHours * 60)
-          v.push({ code: 'weekly_rest', shiftIds: ids, memberId, params: { longestRestMinutes: best, required: pack.weeklyRestHours },
+          v.push({ code: 'weekly_rest', shiftIds: ids, memberId, params: { longestRestMinutes: best, required: pack.weeklyRestHours, name: m.name, date: from },
             message: `${m.name}'s longest rest in the week of ${from} is ${fmtHours(best)}; ${pack.name} requires ${pack.weeklyRestHours}h in a row.` })
       }
     }
@@ -131,13 +131,13 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
       const as = byMember.get(rule.a) || [], bs = byMember.get(rule.b) || []
       for (const a of as) for (const b of bs)
         if (overlaps(a.iv, b.iv))
-          v.push({ code: 'cant_work_with', shiftIds: [a.shift.id, b.shift.id], memberId: rule.a, message: `${name(rule.a)} and ${name(rule.b)} shouldn't work together but overlap on ${a.shift.date}.` })
+          v.push({ code: 'cant_work_with', shiftIds: [a.shift.id, b.shift.id], memberId: rule.a, params: { name: name(rule.a), other: name(rule.b), date: a.shift.date }, message: `${name(rule.a)} and ${name(rule.b)} shouldn't work together but overlap on ${a.shift.date}.` })
     }
     if (rule.type === 'cant_be_alone') {
       for (const p of byMember.get(rule.memberId) || []) {
         const others = nonTrial.filter(o => o.shift.memberId !== rule.memberId).map(o => o.iv)
         if (!isCovered(p.iv, others))
-          v.push({ code: 'cant_be_alone', shiftIds: [p.shift.id], memberId: rule.memberId, message: `${name(rule.memberId)} would be alone for part of ${p.shift.date} ${p.shift.start}–${p.shift.end}.` })
+          v.push({ code: 'cant_be_alone', shiftIds: [p.shift.id], memberId: rule.memberId, params: { name: name(rule.memberId), date: p.shift.date, start: p.shift.start, end: p.shift.end }, message: `${name(rule.memberId)} would be alone for part of ${p.shift.date} ${p.shift.start}–${p.shift.end}.` })
       }
     }
     if (rule.type === 'required_on_shift') {
@@ -148,7 +148,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
         const need = shiftInterval({ date, start: rule.start, end: rule.end }, periodStart)
         const mine = (byMember.get(rule.memberId) || []).map(p => p.iv)
         if (!isCovered(need, mine))
-          v.push({ code: 'required_on_shift', shiftIds: [], memberId: rule.memberId, message: `${name(rule.memberId)} must be on shift ${date} ${rule.start}–${rule.end}.` })
+          v.push({ code: 'required_on_shift', shiftIds: [], memberId: rule.memberId, params: { name: name(rule.memberId), date, start: rule.start, end: rule.end }, message: `${name(rule.memberId)} must be on shift ${date} ${rule.start}–${rule.end}.` })
       }
     }
   }
@@ -159,7 +159,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
       .filter(o => o.shift.memberId !== p.shift.memberId && memberById.get(o.shift.memberId as string)?.senior !== false)
       .map(o => o.iv)
     if (!isCovered(p.iv, seniors))
-      v.push({ code: 'trial_unsupervised', shiftIds: [p.shift.id], memberId: p.shift.memberId, message: `${name(p.shift.memberId)}'s trial on ${p.shift.date} isn't fully supervised by a senior colleague.` })
+      v.push({ code: 'trial_unsupervised', shiftIds: [p.shift.id], memberId: p.shift.memberId, params: { name: name(p.shift.memberId), date: p.shift.date }, message: `${name(p.shift.memberId)}'s trial on ${p.shift.date} isn't fully supervised by a senior colleague.` })
   }
 
   // ── Minimum staff while open (15-min resolution) ──
@@ -178,7 +178,7 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
         const short = t < close && nonTrial.filter(p => p.iv.s <= base + t && p.iv.e > base + t).length < input.minStaffWhileOpen
         if (short && gapStart === null) gapStart = t
         if (!short && gapStart !== null) {
-          v.push({ code: 'below_min_staff', shiftIds: [], params: { date, from: gapStart, to: t },
+          v.push({ code: 'below_min_staff', shiftIds: [], params: { date, from: gapStart, to: t, count: input.minStaffWhileOpen, start: fmt(gapStart), end: fmt(t) },
             message: `Fewer than ${input.minStaffWhileOpen} on shift ${date} ${fmt(gapStart)}–${fmt(t)} while open.` })
           gapStart = null
         }

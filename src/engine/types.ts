@@ -233,9 +233,21 @@ export interface CandidateReason {
   message: string
 }
 
+/** The same facts as an UnfilledSlot's summary, as data, so the UI can word them in any language. */
+export interface UnfilledBreakdown {
+  /** How many people were ruled out for unavailable / time_off / missing_role. */
+  counts: Partial<Record<ReasonCode, number>>
+  /** Up to three people who were free but blocked by a rule, with the rule. */
+  blocked: { name: string; code: ReasonCode }[]
+  /** Rule-pack limits the blocked reasons refer to. */
+  limits: { minRestHours: number | null; maxDailyHours: number | null; maxWeeklyHours: number | null; weeklyRestHours: number | null }
+}
+
 export interface UnfilledSlot {
   slot: Slot
+  /** English sentence (kept for logs and older reports). */
   summary: string
+  breakdown: UnfilledBreakdown
   candidates: CandidateReason[]
 }
 

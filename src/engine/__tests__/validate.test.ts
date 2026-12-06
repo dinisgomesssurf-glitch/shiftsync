@@ -127,3 +127,19 @@ describe('rule packs', () => {
     expect(() => getRulePack('XX')).toThrow()
   })
 })
+
+describe('violations carry params so the UI can translate them', () => {
+  it('every violation has params with the facts its message states', () => {
+    const shifts = juiceBarMontreal.shifts.filter(s => !(s.date === '2026-05-04' && s.memberId === 'a'))
+    const vs = validateSchedule({ ...juiceBarMontreal, shifts }).violations
+    expect(vs.length).toBeGreaterThan(0)
+    for (const v of vs) {
+      expect(v.params, v.code).toBeTruthy()
+      expect(v.params!.date, v.code).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      if (v.memberId) expect(typeof v.params!.name, v.code).toBe('string')
+    }
+    const brk = vs.find(v => v.code === 'break_required')!
+    expect(brk.params).toMatchObject({ required: 30, planned: 0 })
+    expect(brk.params!.start).toMatch(/^\d{2}:\d{2}$/)
+  })
+})

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabaseApi } from './supabaseApi'
 import { demoApi } from './demoApi'
 import { useToast } from '../ui/Toast'
+import { t } from '../i18n'
 
 export const IS_DEMO = typeof window !== 'undefined' && /^\/demo(\/|$)/.test(window.location.pathname)
 export const api = IS_DEMO ? demoApi : supabaseApi
@@ -56,7 +57,7 @@ export function useAct() {
       if (done) toast(done)
       return result ?? true
     } catch (e) {
-      toast(e.message === 'stale_version' ? 'Someone else just changed this schedule. Reload and try again.' : e.message, 'error')
+      toast(e.message === 'stale_version' ? t('error.stale') : e.message, 'error')
       return false
     }
   }, [qc, toast])

@@ -6,6 +6,7 @@ import './styles.css'
 import App from './app/App.jsx'
 import { ToastProvider } from './ui/Toast'
 import { IS_DEMO } from './data/hooks'
+import { I18nProvider } from './i18n'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 20_000, retry: 1, refetchOnWindowFocus: true } } })
 
@@ -13,7 +14,7 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={IS_DEMO ? '/demo' : '/'}>
-        <ToastProvider><App /></ToastProvider>
+        <I18nProvider><ToastProvider><App /></ToastProvider></I18nProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>

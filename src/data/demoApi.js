@@ -2,6 +2,7 @@
 // Nothing is saved: reloading the page resets it. It lets anyone try the app
 // without an account, and lets us check screens without touching real data.
 import { addDaysISO, weekStartOf } from '../lib/dates'
+import { t } from '../i18n'
 
 let seq = 1000
 const id = () => String(++seq)
@@ -59,11 +60,11 @@ export const demoApi = {
   signOut: async () => { window.location.href = '/' },
 
   listOrgs: uid => wait([{ id: ORG, name: db.org.name, join_code: db.org.join_code, role: db.members.find(m => m.id === uid)?.role || 'member' }]),
-  createOrg: async () => { throw new Error('Creating a business is turned off in the demo') },
-  joinOrg: async () => { throw new Error('Joining a business is turned off in the demo') },
+  createOrg: async () => { throw new Error(t('error.demoCreate')) },
+  joinOrg: async () => { throw new Error(t('error.demoJoin')) },
   updateOrg: (_id, patch) => { Object.assign(db.org, patch); return wait(db.org) },
-  deleteOrg: async () => { throw new Error('Not available in the demo') },
-  leaveOrg: async () => { throw new Error('Not available in the demo') },
+  deleteOrg: async () => { throw new Error(t('error.demoOff')) },
+  leaveOrg: async () => { throw new Error(t('error.demoOff')) },
 
   getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: db.timeOff, defaults: db.defaults }),
   getWeek(_o, weekStart) {

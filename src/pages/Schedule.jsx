@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
 import { checkWeek, effectiveAvailability, openSlots, runGenerator, toEngineShifts, toSavePayload } from '../lib/engineAdapter'
-import { addDaysISO, DAYS, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekStartOf } from '../lib/dates'
+import { addDaysISO, dayShort, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekRelative, weekStartOf } from '../lib/dates'
+import { fmtMoney, t } from '../i18n'
+import { unfilledText, violationText } from '../i18n/engineText'
 import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
 import WeekGrid, { Legend } from './schedule/WeekGrid'
 import { AssignDialog, ShiftDialog } from './schedule/ShiftDialogs'
-
-const MONEY = { EUR: '€', CAD: '$', USD: '$', GBP: '£' }
 
 export default function Schedule() {
   const { org, profile } = useApp()
@@ -60,10 +60,10 @@ export default function Schedule() {
       const wasLocked = new Set(existing.filter(s => s.locked).map(s => s.id))
       const { result, durationMs } = runGenerator({ ...ctx, lockedShifts: kept.map(s => ({ ...s, locked: true })), historyHours, seed: (sched.version || 1) * 7919 })
       await api.saveSchedule(sched.id, toSavePayload(result.shifts.map(s => ({ ...s, locked: wasLocked.has(s.id) }))), sched.version)
-      const report = { preset: ctx.org.generation_preset, score: result.score, members: result.members, unfilled: result.unfilled.map(u => ({ slot: u.slot, summary: u.summary })) }
+      const report = { preset: ctx.org.generation_preset, score: result.score, members: result.members, unfilled: result.unfilled.map(u => ({ slot: u.slot, summary: u.summary, breakdown: u.breakdown })) }
       await api.logRun({ schedule_id: sched.id, engine_version: result.engineVersion, seed: result.seed, score: result.score.total, duration_ms: durationMs, created_by: profile.id, result: { iterations: result.iterations }, explanations: report })
       const gaps = result.unfilled.filter(u => u.slot.mandatory).length
-      toast(gaps ? `Schedule built. ${gaps} shift${gaps > 1 ? 's' : ''} still to fill.` : 'Schedule built. Every shift is covered.')
+      toast(gaps ? t('schedule.builtGaps', { count: gaps }) : t('schedule.builtAll'))
     }, { refresh: ['week'] })
     setBuilding(false)
   }
@@ -71,14 +71,14 @@ export default function Schedule() {
     const ok = await act(() => api.setPublished(schedule.id, true), { refresh: ['week'] })
     if (!ok) return
     const res = await api.notify(schedule.id, 'published')
-    toast(typeof res?.sent === 'number' && res.sent > 0 ? `Published. Emailed ${res.sent} ${res.sent === 1 ? 'person' : 'people'}.` : 'Published. Your team can see it now.')
+    toast(typeof res?.sent === 'number' && res.sent > 0 ? t('schedule.publishedEmailed', { count: res.sent }) : t('schedule.publishedNoEmail'))
   }
 
   // ── Things that need a look ──
-  const why = o => w.report?.unfilled?.find(u => u.slot.date === o.date && u.slot.start === o.start && u.slot.end === o.end)?.summary?.split(': ').slice(1).join(': ')
+  const why = o => unfilledText(w.report?.unfilled?.find(u => u.slot.date === o.date && u.slot.start === o.start && u.slot.end === o.end))
   const issues = [
-    ...requiredOpen.map(o => ({ bad: true, key: o.key, title: `${DAYS[o.weekday]} ${timeRange(o.start, o.end)} ${o.name} has nobody`, detail: why(o), action: () => setDialog({ type: 'assign', slot: o }) })),
-    ...violations.filter(v => !(v.code === 'below_min_staff' && requiredOpen.length)).map((v, i) => ({ key: `v${i}`, title: v.message })),
+    ...requiredOpen.map(o => ({ bad: true, key: o.key, title: t('schedule.nobody', { day: dayShort(o.weekday), time: timeRange(o.start, o.end), name: o.name }), detail: why(o), action: () => setDialog({ type: 'assign', slot: o }) })),
+    ...violations.filter(v => !(v.code === 'below_min_staff' && requiredOpen.length)).map((v, i) => ({ key: `v${i}`, title: violationText(v) })),
   ]
   const totalHours = shifts.reduce((a, s) => a + (spanMinutes(s.start_time, s.end_time) - (s.break_minutes || 0)) / 60, 0)
   const cost = d.members.some(m => m.hourly_rate != null)
@@ -86,9 +86,9 @@ export default function Schedule() {
   const waiting = d.members.filter(m => avail.source[m.id] === 'assumed').length
 
   const setupSteps = [
-    { done: d.templates.length > 0, title: 'Add the shifts you run', hint: 'Like Opening 8:30–14 with 2 people.', to: '/settings#shifts', cta: 'Add shifts' },
-    { done: d.members.length > 1, title: 'Invite your team', hint: `Share the join code ${d.org.join_code}.`, to: '/team', cta: 'Invite' },
-    { done: hasShifts, title: 'Build your first schedule', hint: 'One click. You can change anything afterwards.' },
+    { done: d.templates.length > 0, title: t('schedule.stepShifts'), hint: t('schedule.stepShiftsHint'), to: '/settings#shifts', cta: t('schedule.stepShiftsCta') },
+    { done: d.members.length > 1, title: t('schedule.stepTeam'), hint: t('schedule.stepTeamHint', { code: d.org.join_code }), to: '/team', cta: t('schedule.stepTeamCta') },
+    { done: hasShifts, title: t('schedule.stepBuild'), hint: t('schedule.stepBuildHint') },
   ]
   const needsSetup = !hasShifts && (d.templates.length === 0 || d.members.length <= 1)
   const nextStep = setupSteps.findIndex(s => !s.done)
@@ -97,62 +97,62 @@ export default function Schedule() {
     <div className="page">
       <div className="page-head">
         <div className="weekbar">
-          <IconButton icon="left" label="Previous week" outlined onClick={() => go(-1)} />
-          <IconButton icon="right" label="Next week" outlined onClick={() => go(1)} />
+          <IconButton icon="left" label={t('week.previous')} outlined onClick={() => go(-1)} />
+          <IconButton icon="right" label={t('week.following')} outlined onClick={() => go(1)} />
           <div className="when" style={{ marginLeft: 6 }}>
             <strong>{fmtWeekRange(weekStart)}</strong>
             <span className="small muted">{weekLabel(weekStart) || parseISO(weekStart).getFullYear()}</span>
           </div>
-          {weekStart !== weekStartOf() && <Button size="sm" variant="quiet" onClick={() => navigate('/schedule')}>Today</Button>}
+          {weekStart !== weekStartOf() && <Button size="sm" variant="quiet" onClick={() => navigate('/schedule')}>{t('week.today')}</Button>}
         </div>
         {hasShifts && (
           <div className="row">
             <Menu items={[
-              { label: 'Fill the gaps only', icon: 'spark', onClick: () => build('gaps') },
-              { label: 'Rebuild the whole week', icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
+              { label: t('schedule.fillGaps'), icon: 'spark', onClick: () => build('gaps') },
+              { label: t('schedule.rebuildAll'), icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
               published && 'divider',
-              published && { label: 'Email the team again', icon: 'send', onClick: async () => { const r = await api.notify(schedule.id, 'updated'); toast(r?.sent ? `Emailed ${r.sent} people.` : 'No emails were sent.') } },
-              published && { label: 'Unpublish', onClick: () => act(() => api.setPublished(schedule.id, false), { done: 'Unpublished. Your team no longer sees this week.', refresh: ['week'] }) },
+              published && { label: t('schedule.emailAgain'), icon: 'send', onClick: async () => { const r = await api.notify(schedule.id, 'updated'); toast(r?.sent ? t('schedule.emailed', { count: r.sent }) : t('schedule.noEmails')) } },
+              published && { label: t('schedule.unpublish'), onClick: () => act(() => api.setPublished(schedule.id, false), { done: t('schedule.unpublished'), refresh: ['week'] }) },
               'divider',
-              { label: 'Clear this week', icon: 'trash', danger: true, onClick: () => setDialog({ type: 'clear' }) },
-            ]} trigger={p => <Button {...p} disabled={building}>{building ? 'Building…' : 'Rebuild'}<Icon name="down" size={16} /></Button>} />
+              { label: t('schedule.clear'), icon: 'trash', danger: true, onClick: () => setDialog({ type: 'clear' }) },
+            ]} trigger={p => <Button {...p} disabled={building}>{building ? t('schedule.building') : t('schedule.rebuild')}<Icon name="down" size={16} /></Button>} />
             {published
-              ? <Tag kind="good"><Icon name="check" size={14} />Published</Tag>
-              : <Button variant="primary" icon="send" onClick={publish}>Publish</Button>}
+              ? <Tag kind="good"><Icon name="check" size={14} />{t('schedule.published')}</Tag>
+              : <Button variant="primary" icon="send" onClick={publish}>{t('schedule.publish')}</Button>}
           </div>
         )}
       </div>
 
       {needsSetup ? (
         <div className="card card-flush" style={{ maxWidth: 640 }}>
-          <div style={{ padding: '18px 18px 6px' }}><h2>Three steps to your first schedule</h2></div>
+          <div style={{ padding: '18px 18px 6px' }}><h2>{t('schedule.threeSteps')}</h2></div>
           <div className="list steps">
             {setupSteps.map((s, i) => (
               <div key={i} className={`step${s.done ? ' done' : i === nextStep ? ' next' : ''}`}>
                 <span className="n">{s.done ? <Icon name="check" size={16} /> : i + 1}</span>
                 <span className="grow"><b>{s.title}</b>{!s.done && <span className="small muted" style={{ display: 'block' }}>{s.hint}</span>}</span>
                 {!s.done && i === nextStep && (s.to ? <Link className="btn btn-primary btn-sm" to={s.to}>{s.cta}</Link>
-                  : <Button variant="primary" size="sm" icon="spark" onClick={() => build('all')} disabled={building}>Build schedule</Button>)}
+                  : <Button variant="primary" size="sm" icon="spark" onClick={() => build('all')} disabled={building}>{t('schedule.build')}</Button>)}
               </div>
             ))}
           </div>
         </div>
       ) : !hasShifts ? (
         <div className="card">
-          <Empty title={`Nothing planned for ${(weekLabel(weekStart) || 'this week').toLowerCase()} yet`}
-            action={<Button variant="primary" size="lg" icon="spark" onClick={() => build('all')} disabled={building}>{building ? 'Building…' : 'Build schedule'}</Button>}>
-            ShiftSync fills your {d.templates.length} shifts from everyone&rsquo;s availability, keeps hours fair and follows the labour rules.
-            {waiting > 0 && ` ${waiting} ${waiting === 1 ? 'person hasn’t' : 'people haven’t'} set availability yet, so they count as free any time.`}
+          <Empty title={t({ this: 'schedule.emptyThis', next: 'schedule.emptyNext', last: 'schedule.emptyLast' }[weekRelative(weekStart)] || 'schedule.emptyOther')}
+            action={<Button variant="primary" size="lg" icon="spark" onClick={() => build('all')} disabled={building}>{building ? t('schedule.building') : t('schedule.build')}</Button>}>
+            {t('schedule.emptyLead', { count: d.templates.length })}
+            {waiting > 0 && t('schedule.waiting', { count: waiting })}
           </Empty>
         </div>
       ) : (
         <div className="stack-lg">
           <div>
             <div className="stats">
-              <Tag kind={requiredOpen.length ? 'bad' : 'good'}>{requiredOpen.length ? `${requiredOpen.length} shift${requiredOpen.length > 1 ? 's' : ''} to fill` : 'Every shift covered'}</Tag>
-              <Tag><span className="num">{fmtHours(totalHours)}</span> planned</Tag>
-              {cost != null && <Tag>About {MONEY[d.org.currency] || ''}{Math.round(cost).toLocaleString()} in wages</Tag>}
-              {!published && <Tag kind="action">Draft, only you can see it</Tag>}
+              <Tag kind={requiredOpen.length ? 'bad' : 'good'}>{requiredOpen.length ? t('schedule.toFill', { count: requiredOpen.length }) : t('schedule.allCovered')}</Tag>
+              <Tag>{t('schedule.planned', { hours: <span className="num">{fmtHours(totalHours)}</span> })}</Tag>
+              {cost != null && <Tag>{t('schedule.wages', { amount: fmtMoney(cost, d.org.currency) })}</Tag>}
+              {!published && <Tag kind="action">{t('schedule.draft')}</Tag>}
             </div>
             <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles}
               onAdd={(memberId, date) => setDialog({ type: 'shift', memberId, date })}
@@ -162,17 +162,17 @@ export default function Schedule() {
           </div>
 
           {issues.length > 0 && (
-            <section className="card card-flush" aria-label="Things to check">
-              <div style={{ padding: '16px 18px 8px' }}><h2>{issues.length} {issues.length === 1 ? 'thing' : 'things'} to check</h2></div>
+            <section className="card card-flush" aria-label={t('schedule.checkLabel')}>
+              <div style={{ padding: '16px 18px 8px' }}><h2>{t('schedule.toCheck', { count: issues.length })}</h2></div>
               <div className="list">
                 {(showAll ? issues : issues.slice(0, 5)).map(it => (
                   <div key={it.key} className={`issue${it.bad ? ' bad' : ''}`}>
                     <span className="dot" />
                     <span className="grow"><b>{it.title}</b>{it.detail && <span className="small muted" style={{ display: 'block' }}>{it.detail}</span>}</span>
-                    {it.action && <Button size="sm" onClick={it.action}>Assign</Button>}
+                    {it.action && <Button size="sm" onClick={it.action}>{t('schedule.assign')}</Button>}
                   </div>
                 ))}
-                {issues.length > 5 && <button className="list-item" onClick={() => setShowAll(!showAll)}><span className="muted small">{showAll ? 'Show fewer' : `Show ${issues.length - 5} more`}</span></button>}
+                {issues.length > 5 && <button className="list-item" onClick={() => setShowAll(!showAll)}><span className="muted small">{showAll ? t('schedule.showFewer') : t('schedule.showMore', { count: issues.length - 5 })}</span></button>}
               </div>
             </section>
           )}
@@ -181,9 +181,9 @@ export default function Schedule() {
 
       {dialog?.type === 'shift' && <ShiftDialog ctx={ctx} shifts={shifts} shift={dialog.shift} memberId={dialog.memberId} date={dialog.date} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
       {dialog?.type === 'assign' && <AssignDialog ctx={ctx} shifts={shifts} slot={dialog.slot} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'rebuild' && <Confirm title="Rebuild the whole week?" confirmLabel="Rebuild" onConfirm={() => build('all')} onClose={() => setDialog(null)}>This replaces every shift except the ones you locked.</Confirm>}
-      {dialog?.type === 'clear' && <Confirm title="Clear this week?" confirmLabel="Clear week" onClose={() => setDialog(null)}
-        onConfirm={() => act(() => api.saveSchedule(schedule.id, [], schedule.version), { done: 'Week cleared', refresh: ['week'] })}>Every shift in this week is removed. This can&rsquo;t be undone.</Confirm>}
+      {dialog?.type === 'rebuild' && <Confirm title={t('schedule.rebuildTitle')} confirmLabel={t('schedule.rebuild')} onConfirm={() => build('all')} onClose={() => setDialog(null)}>{t('schedule.rebuildBody')}</Confirm>}
+      {dialog?.type === 'clear' && <Confirm title={t('schedule.clearTitle')} confirmLabel={t('schedule.clearButton')} onClose={() => setDialog(null)}
+        onConfirm={() => act(() => api.saveSchedule(schedule.id, [], schedule.version), { done: t('schedule.cleared'), refresh: ['week'] })}>{t('schedule.clearBody')}</Confirm>}
     </div>
   )
 }
