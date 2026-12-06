@@ -2,10 +2,11 @@ import { addDaysISO, dayShort, daypart, parseISO, spanMinutes, timeRange, todayI
 import { t } from '../../i18n'
 import { Avatar } from '../../ui/kit'
 import Icon from '../../ui/Icon'
+import { timeOffOn } from '../../lib/timeOff'
 
 // The rota: people down the side, days across the top.
 // readOnly = the staff view of the team's week.
-export default function WeekGrid({ weekStart, members, shifts, open = [], availability, source = {}, flagged = new Set(), roles = [], readOnly, highlightId, onAdd, onEdit, onAssign }) {
+export default function WeekGrid({ weekStart, members, shifts, open = [], availability, source = {}, flagged = new Set(), roles = [], timeOff = [], readOnly, highlightId, onAdd, onEdit, onAssign }) {
   const dates = [0, 1, 2, 3, 4, 5, 6].map(i => addDaysISO(weekStart, i))
   const today = todayISO()
   const roleName = id => roles.find(r => r.id === id)?.name
@@ -55,8 +56,11 @@ export default function WeekGrid({ weekStart, members, shifts, open = [], availa
             ...dates.map(d => {
               const mine = shifts.filter(s => s.user_id === m.id && s.date === d).sort((a, b) => a.start_time.localeCompare(b.start_time))
               const free = isFree(m.id, d)
+              const away = timeOffOn(timeOff, m.id, d)
+              const title = away === 'approved' ? t('grid.titleTimeOff', { name: m.name }) : away === 'pending' ? t('grid.titleAskedOff', { name: m.name }) : free ? undefined : t('grid.notAvailable', { name: m.name })
               return (
-                <div key={`${m.id}-${d}`} className={`g-cell${free ? '' : ' off'}${last}`} role="cell" title={free ? undefined : t('grid.notAvailable', { name: m.name })}>
+                <div key={`${m.id}-${d}`} className={`g-cell${away === 'approved' ? ' away' : free ? '' : ' off'}${last}`} role="cell" title={title}>
+                  {away && <span className={`away-tag${away === 'pending' ? ' pending' : ''}`}>{away === 'approved' ? t('grid.timeOff') : t('grid.askedOff')}</span>}
                   {mine.map(s => {
                     const Tag = readOnly ? 'div' : 'button'
                     return (
@@ -70,7 +74,7 @@ export default function WeekGrid({ weekStart, members, shifts, open = [], availa
                   {!readOnly && (mine.length === 0
                     ? <button type="button" className="add" aria-label={t('grid.addFor', { name: m.name, day: dayShort(dates.indexOf(d)) })} onClick={() => onAdd(m.id, d)}><Icon name="plus" /></button>
                     : <button type="button" className="add-more" onClick={() => onAdd(m.id, d)}>{t('grid.addMore')}</button>)}
-                  {!free && mine.length === 0 && <span className="avail-hint">{t('grid.off')}</span>}
+                  {!free && !away && mine.length === 0 && <span className="avail-hint">{t('grid.off')}</span>}
                 </div>
               )
             }),

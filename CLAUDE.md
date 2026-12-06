@@ -45,11 +45,12 @@ npm run build       # production build into dist/
 | `src/i18n/` | Translations: `en.js` (source), `fr-CA.js` (with `NEEDS_REVIEW`), `index.jsx` (`t()`, `I18nProvider`, `fmtMoney`), `engineText.js` (engine codes → sentences). |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
-| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
+| `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined, in English or French (`lang` from the app). |
 
-Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?` and `/availability`. `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
+Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
 ## How the important pieces work
 
@@ -89,13 +90,13 @@ Supabase project `goubymjacnemggyhmonu` (name `shiftsync`, region eu-west-2, fre
 3. Open a pull request. Vercel builds a preview for every branch. Preview URLs are protected; to show one to someone without a Vercel login, create a share link (Vercel MCP `get_access_to_vercel_url`; links last about 23 hours).
 4. Check UI changes in a browser: desktop and phone width, `/demo` in both Manager and Staff view.
 5. With Dinis's OK: apply any migration, then merge. Merging to `main` deploys production on Vercel.
-6. If the edge function changed, deploy it (Supabase MCP `deploy_edge_function`, `verify_jwt: true`).
+6. If an edge function changed, deploy it (Supabase MCP `deploy_edge_function`, `verify_jwt: true`).
 
 The `/ship` command walks through this.
 
 ## Known gaps (see docs/PRODUCT.md for the full roadmap)
 
-- Not built yet: time-off requests screen (the table and engine support exist), shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation and French for the notification emails, billing, landing page, legal pages.
+- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
 - The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
 - `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
 - No baseline migration for the May 2026 schema (see Database).

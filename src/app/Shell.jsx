@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { api, IS_DEMO, useApp } from '../data/hooks'
+import { api, IS_DEMO, useApp, useOrgData } from '../data/hooks'
+import { todayISO } from '../lib/dates'
 import { Avatar, Menu, Segmented } from '../ui/kit'
 import Icon from '../ui/Icon'
 import LanguageSwitch, { languageMenuItem } from '../ui/LanguageSwitch'
@@ -20,9 +21,13 @@ export default function Shell() {
   const { profile, orgs, org, isManager, setOrgId } = useApp()
   const navigate = useNavigate()
   const { locale, setLocale } = useI18n()
+  const orgQ = useOrgData(org.id)
+  // Managers see how many time-off requests wait for an answer.
+  const waiting = isManager ? (orgQ.data?.timeOff || []).filter(r => r.status === 'pending' && r.end_date >= todayISO()).length : 0
   const links = isManager
-    ? [['/schedule', 'calendar', t('nav.schedule')], ['/team', 'team', t('nav.team')], ['/settings', 'settings', t('nav.settings')]]
-    : [['/shifts', 'shifts', t('nav.myShifts')], ['/availability', 'clock', t('nav.availability')]]
+    ? [['/schedule', 'calendar', t('nav.schedule')], ['/team', 'team', t('nav.team')], ['/time-off', 'away', t('nav.timeOff'), waiting], ['/settings', 'settings', t('nav.settings')]]
+    : [['/shifts', 'shifts', t('nav.myShifts')], ['/availability', 'clock', t('nav.availability')], ['/time-off', 'away', t('nav.timeOff')]]
+  const badge = n => (n ? <span className="nav-badge" aria-label={t('nav.waiting', { count: n })}>{n}</span> : null)
 
   const orgItems = [
     { heading: t('shell.yourBusinesses') },
@@ -47,7 +52,7 @@ export default function Shell() {
         <Brand />
         <Menu align="left" items={orgItems} trigger={orgButton} />
         <nav className="nav" aria-label={t('nav.main')}>
-          {links.map(([to, icon, label]) => <NavLink key={to} to={to}><Icon name={icon} />{label}</NavLink>)}
+          {links.map(([to, icon, label, n]) => <NavLink key={to} to={to}><Icon name={icon} />{label}{badge(n)}</NavLink>)}
         </nav>
         <div className="side-foot">
           <Menu align="left" up items={userItems} trigger={p => (
@@ -68,7 +73,7 @@ export default function Shell() {
       </div>
 
       <nav className="tabbar" aria-label={t('nav.main')}>
-        {links.map(([to, icon, label]) => <NavLink key={to} to={to}><Icon name={icon} size={22} />{label}</NavLink>)}
+        {links.map(([to, icon, label, n]) => <NavLink key={to} to={to}><span className="tab-icon"><Icon name={icon} size={22} />{badge(n)}</span>{label}</NavLink>)}
       </nav>
     </div>
   )

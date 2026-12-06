@@ -5,6 +5,7 @@ import { checkWeek, effectiveAvailability, openSlots, runGenerator, toEngineShif
 import { addDaysISO, dayShort, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekRelative, weekStartOf } from '../lib/dates'
 import { fmtMoney, t } from '../i18n'
 import { unfilledText, violationText } from '../i18n/engineText'
+import { pendingInWeek, fmtRange } from '../lib/timeOff'
 import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
@@ -76,7 +77,10 @@ export default function Schedule() {
 
   // ── Things that need a look ──
   const why = o => unfilledText(w.report?.unfilled?.find(u => u.slot.date === o.date && u.slot.start === o.start && u.slot.end === o.end))
+  const nameOf = id => d.members.find(m => m.id === id)?.name || t('common.someone')
+  const asked = pendingInWeek(d.timeOff, weekStart).filter(r => d.members.some(m => m.id === r.user_id))
   const issues = [
+    ...asked.map(r => ({ key: `to-${r.id}`, title: t('schedule.askedOff', { name: nameOf(r.user_id), dates: fmtRange(r) }), detail: t('schedule.askedOffDetail'), action: () => navigate('/time-off'), actionLabel: t('schedule.review') })),
     ...requiredOpen.map(o => ({ bad: true, key: o.key, title: t('schedule.nobody', { day: dayShort(o.weekday), time: timeRange(o.start, o.end), name: o.name }), detail: why(o), action: () => setDialog({ type: 'assign', slot: o }) })),
     ...violations.filter(v => !(v.code === 'below_min_staff' && requiredOpen.length)).map((v, i) => ({ key: `v${i}`, title: violationText(v) })),
   ]
@@ -139,6 +143,12 @@ export default function Schedule() {
         </div>
       ) : !hasShifts ? (
         <div className="card">
+          {asked.length > 0 && (
+            <div className="note note-warn spread">
+              <span>{asked.length === 1 ? t('schedule.askedOffOne', { name: nameOf(asked[0].user_id) }) : t('schedule.askedOffMany', { count: asked.length })} {t('schedule.askedOffKept')}</span>
+              <Button size="sm" onClick={() => navigate('/time-off')}>{t('schedule.review')}</Button>
+            </div>
+          )}
           <Empty title={t({ this: 'schedule.emptyThis', next: 'schedule.emptyNext', last: 'schedule.emptyLast' }[weekRelative(weekStart)] || 'schedule.emptyOther')}
             action={<Button variant="primary" size="lg" icon="spark" onClick={() => build('all')} disabled={building}>{building ? t('schedule.building') : t('schedule.build')}</Button>}>
             {t('schedule.emptyLead', { count: d.templates.length })}
@@ -153,7 +163,7 @@ export default function Schedule() {
               <Tag>{cost != null ? t('schedule.hoursCost', { hours: <span className="num">{fmtHours(totalHours)}</span>, amount: fmtMoney(cost, d.org.currency) }) : <span className="num">{fmtHours(totalHours)}</span>}</Tag>
               {!published && <Tag kind="action">{t('schedule.draft')}</Tag>}
             </div>
-            <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles}
+            <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles} timeOff={d.timeOff}
               onAdd={(memberId, date) => setDialog({ type: 'shift', memberId, date })}
               onEdit={shift => setDialog({ type: 'shift', shift })}
               onAssign={slot => setDialog({ type: 'assign', slot })} />
@@ -167,7 +177,7 @@ export default function Schedule() {
                   <div key={it.key} className={`issue${it.bad ? ' bad' : ''}`}>
                     <span className="dot" />
                     <span className="grow"><b>{it.title}</b>{it.detail && <span className="small muted" style={{ display: 'block' }}>{it.detail}</span>}</span>
-                    {it.action && <Button size="sm" onClick={it.action}>{t('schedule.assign')}</Button>}
+                    {it.action && <Button size="sm" onClick={it.action}>{it.actionLabel || t('schedule.assign')}</Button>}
                   </div>
                 ))}
                 {issues.length > 5 && <button className="list-item" onClick={() => setShowAll(!showAll)}><span className="muted small">{showAll ? t('schedule.showFewer') : t('schedule.showMore', { count: issues.length - 5 })}</span></button>}

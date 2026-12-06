@@ -58,8 +58,13 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
     const off = (input.timeOff || []).filter(t => t.memberId === memberId)
     const avail = (input.availability || []).filter(a => a.memberId === memberId).map(a => shiftInterval(a, periodStart))
     for (const p of list) {
-      if (off.some(t => p.shift.date >= t.startDate && p.shift.date <= t.endDate))
-        v.push({ code: 'time_off', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date }, message: `${name(memberId)} is on approved time off on ${p.shift.date}.` })
+      const hit = off.filter(t => p.shift.date >= t.startDate && p.shift.date <= t.endDate)
+      if (hit.length) {
+        const pending = !hit.some(t => t.status !== 'pending')
+        v.push({ code: 'time_off', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date, pending: pending ? 1 : 0 }, message: pending
+          ? `${name(memberId)} asked for time off on ${p.shift.date} (waiting for your answer).`
+          : `${name(memberId)} is on approved time off on ${p.shift.date}.` })
+      }
       else if (input.checkAvailability !== false && !isCovered(p.iv, avail))
         v.push({ code: 'unavailable', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date, start: p.shift.start, end: p.shift.end }, message: `${name(memberId)} isn't available for all of ${p.shift.date} ${p.shift.start}–${p.shift.end}.` })
     }

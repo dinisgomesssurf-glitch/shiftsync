@@ -57,7 +57,15 @@ export function t(key, vars) {
 function interpolate(msg, vars) {
   const parts = msg.split(/\{(\w+)\}/g) // odd indexes are placeholder names
   const rich = parts.some((p, i) => i % 2 && isValidElement(vars[p]))
-  if (!rich) return parts.map((p, i) => (i % 2 ? String(vars[p] ?? `{${p}}`) : p)).join('')
+  if (!rich) {
+    let out = ''
+    parts.forEach((p, i) => {
+      const piece = i % 2 ? String(vars[p] ?? `{${p}}`) : p
+      // "déc." at the end of a sentence: don't print two full stops.
+      out += out.endsWith('.') && piece.startsWith('.') && !out.endsWith('..') ? piece.slice(1) : piece
+    })
+    return out
+  }
   return parts.map((p, i) => (i % 2 ? <Fragment key={i}>{vars[p]}</Fragment> : p))
 }
 

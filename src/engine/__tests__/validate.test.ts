@@ -101,6 +101,19 @@ describe('small café, Lisbon (synthetic, clean)', () => {
     expect(add({ id: 's', memberId: 'rui', date: '2026-06-01', start: '15:00', end: '17:00' })).toContain('shift_too_short')
   })
 
+  it('treats a time-off request still waiting for an answer as blocking, with its own message', () => {
+    const base = smallCafeLisbon
+    const extra: Shift = { id: 'p', memberId: 'tiago', date: '2026-06-01', start: '15:00', end: '18:00' }
+    const pending = validateSchedule({ ...base, timeOff: base.timeOff!.map(t => ({ ...t, status: 'pending' as const })), shifts: [...base.shifts, extra] })
+      .violations.filter(v => v.code === 'time_off')
+    expect(pending).toHaveLength(1)
+    expect(pending[0].message).toContain('asked for time off')
+    expect(pending[0].params?.pending).toBe(1)
+    const approved = validateSchedule({ ...base, shifts: [...base.shifts, extra] }).violations.filter(v => v.code === 'time_off')
+    expect(approved[0].message).toContain('approved time off')
+    expect(approved[0].params?.pending).toBe(0)
+  })
+
   it('catches daily, weekly and weekly-rest limits', () => {
     const base = smallCafeLisbon
     const long: Shift[] = ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05', '2026-06-06', '2026-06-07']

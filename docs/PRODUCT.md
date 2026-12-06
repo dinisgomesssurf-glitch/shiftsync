@@ -48,14 +48,14 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 
 ## Phase 3 — product flow (next)
 
-- [ ] Time-off requests: staff request, manager approves (table `time_off` and engine support exist).
+- [x] Time-off requests: staff request, manager approves (`/time-off`). Requests block scheduling unless declined (pending ones too). The person is emailed when a manager approves or declines (`notify-time-off` edge function).
 - [ ] Shift swaps and drops: offer a shift, eligible colleagues claim it, manager approves in one tap.
 - [ ] Event mode for the event organizer (tables `events`, `event_positions`, `event_responses` exist; `schedules.kind = 'event'`).
 - [ ] Overnight shifts drawn across midnight in the schedule grid.
 - [ ] iCal feed per person; PDF/print rota; CSV of hours for payroll.
 - [ ] Availability deadline and reminder emails; "who hasn't set availability" view for managers.
 - [ ] Owner vs. manager roles; optional approval step before publishing.
-- [ ] Translations: EN, PT, FR (Canadian French for Quebec). Canadian French first version done (Dec 2026), pending native review of `NEEDS_REVIEW` strings; emails still English; PT not started.
+- [ ] Translations: EN, PT, FR (Canadian French for Quebec). Canadian French first version done (Dec 2026), pending native review of `NEEDS_REVIEW` strings; time-off email in French when the deciding manager uses French; schedule-published email still English; PT not started.
 - [ ] Gate: both pilots use it for 4 weeks in a row.
 
 ## Phase 4 — commercial

@@ -138,6 +138,26 @@ export const supabaseApi = {
   addRule: async (orgId, row) => must(await supabase.from('rules').insert({ ...row, organization_id: orgId }).select().single()),
   deleteRule: async id => must(await supabase.from('rules').delete().eq('id', id)),
 
+  // ── Time off ──
+  // Staff can only add pending requests for themselves and withdraw them while
+  // pending; managers approve, decline or cancel (Row Level Security enforces this).
+  requestTimeOff: async (orgId, userId, { start_date, end_date, reason }) => must(await supabase.from('time_off')
+    .insert({ organization_id: orgId, user_id: userId, start_date, end_date, reason: reason || null, status: 'pending' }).select().single()),
+  decideTimeOff: async (id, status, deciderId) => must(await supabase.from('time_off')
+    .update({ status, decided_by: deciderId, decided_at: new Date().toISOString() }).eq('id', id).select().single()),
+  /** Emails the person their answer, in lang ('en' | 'fr-CA'). Never throws: the decision is saved either way. */
+  async notifyTimeOff(id, lang) {
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-time-off', { body: { time_off_id: id, lang } })
+      return error ? null : data
+    } catch { return null }
+  },
+  deleteTimeOff: async id => must(await supabase.from('time_off').delete().eq('id', id)),
+  /** Every shift of the business between two dates, to spot clashes with time off. */
+  shiftsBetween: async (orgId, from, to) => must(await supabase.from('shifts')
+    .select('id, user_id, date, start_time, end_time, schedules!inner(organization_id, period_start)')
+    .eq('schedules.organization_id', orgId).gte('date', from).lte('date', to)),
+
   // ── Availability ──
   async saveUsualWeek(orgId, userId, rows) {
     must(await supabase.from('availability_default').delete().eq('organization_id', orgId).eq('user_id', userId))
