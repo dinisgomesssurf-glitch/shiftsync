@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { api, IS_DEMO, useApp } from '../data/hooks'
+import { api, IS_DEMO, useApp, useOrgData } from '../data/hooks'
+import { todayISO } from '../lib/dates'
 import { Avatar, Menu, Segmented } from '../ui/kit'
 import Icon from '../ui/Icon'
 
@@ -17,9 +18,13 @@ export function Brand() {
 export default function Shell() {
   const { profile, orgs, org, isManager, setOrgId } = useApp()
   const navigate = useNavigate()
+  const orgQ = useOrgData(org.id)
+  // Managers see how many time-off requests wait for an answer.
+  const waiting = isManager ? (orgQ.data?.timeOff || []).filter(t => t.status === 'pending' && t.end_date >= todayISO()).length : 0
   const links = isManager
-    ? [['/schedule', 'calendar', 'Schedule'], ['/team', 'team', 'Team'], ['/settings', 'settings', 'Settings']]
-    : [['/shifts', 'shifts', 'My shifts'], ['/availability', 'clock', 'Availability']]
+    ? [['/schedule', 'calendar', 'Schedule'], ['/team', 'team', 'Team'], ['/time-off', 'away', 'Time off', waiting], ['/settings', 'settings', 'Settings']]
+    : [['/shifts', 'shifts', 'My shifts'], ['/availability', 'clock', 'Availability'], ['/time-off', 'away', 'Time off']]
+  const badge = n => (n ? <span className="nav-badge" aria-label={`${n} waiting`}>{n}</span> : null)
 
   const orgItems = [
     { heading: 'Your businesses' },
@@ -42,7 +47,7 @@ export default function Shell() {
         <Brand />
         <Menu align="left" items={orgItems} trigger={orgButton} />
         <nav className="nav" aria-label="Main">
-          {links.map(([to, icon, label]) => <NavLink key={to} to={to}><Icon name={icon} />{label}</NavLink>)}
+          {links.map(([to, icon, label, n]) => <NavLink key={to} to={to}><Icon name={icon} />{label}{badge(n)}</NavLink>)}
         </nav>
         <div className="side-foot">
           <Menu align="left" up items={userItems} trigger={p => (
@@ -63,7 +68,7 @@ export default function Shell() {
       </div>
 
       <nav className="tabbar" aria-label="Main">
-        {links.map(([to, icon, label]) => <NavLink key={to} to={to}><Icon name={icon} size={22} />{label}</NavLink>)}
+        {links.map(([to, icon, label, n]) => <NavLink key={to} to={to}><span className="tab-icon"><Icon name={icon} size={22} />{badge(n)}</span>{label}</NavLink>)}
       </nav>
     </div>
   )

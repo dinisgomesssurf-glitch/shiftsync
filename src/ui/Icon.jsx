@@ -17,6 +17,7 @@ const P = {
   spark: <path d="M10 2.5l1.8 4.7 4.7 1.8-4.7 1.8L10 15.5l-1.8-4.7L3.5 9l4.7-1.8z"/>,
   send: <path d="M17 3 8.5 11.5M17 3l-5.5 14-3-5.5L3 8.5z"/>,
   trash: <><path d="M4 6h12M8 6V4h4v2M6 6l.7 10.5h6.6L14 6"/></>,
+  away: <><path d="M3 16.5h14"/><path d="M6 16.5c0-4 1.8-7.5 4-7.5s4 3.5 4 7.5"/><circle cx="10" cy="5" r="2"/></>,
   alert: <><path d="M10 3 2.5 16.5h15z"/><path d="M10 8.5v3.5M10 14.3v.2"/></>,
 }
 export default function Icon({ name, size = 20 }) {

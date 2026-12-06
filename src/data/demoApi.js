@@ -45,6 +45,19 @@ const db = {
 db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: addDaysISO(weekStartOf(), 7), day_index: 5, is_available: false, start_time: '00:00', end_time: '00:00' },
   ...[0, 2, 6].map(d => ({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: addDaysISO(weekStartOf(), 7), day_index: d, is_available: true, start_time: '11:00', end_time: '18:30' })))
 
+// Some time off to look at: Léo is waiting for an answer, Noah is already approved,
+// and Zoé (the staff view) has asked for a day further out.
+{
+  const next = addDaysISO(weekStartOf(), 7), later = addDaysISO(weekStartOf(), 21)
+  const made = addDaysISO(weekStartOf(), -2) + 'T10:00:00Z'
+  db.timeOff.push(
+    { id: id(), organization_id: ORG, user_id: 'leo', start_date: addDaysISO(next, 2), end_date: addDaysISO(next, 3), reason: 'Family visit', status: 'pending', decided_by: null, decided_at: null, created_at: made },
+    { id: id(), organization_id: ORG, user_id: 'noah', start_date: addDaysISO(next, 5), end_date: addDaysISO(next, 5), reason: null, status: 'approved', decided_by: 'maya', decided_at: made, created_at: made },
+    { id: id(), organization_id: ORG, user_id: 'zoe', start_date: addDaysISO(later, 4), end_date: addDaysISO(later, 6), reason: 'Long weekend away', status: 'pending', decided_by: null, decided_at: null, created_at: made },
+  )
+}
+const isAdmin = () => db.members.find(m => m.id === db.me)?.role === 'admin'
+
 const listeners = new Set()
 const user = () => ({ id: db.me, email: `${db.me}@sunnyside.example` })
 
@@ -65,7 +78,7 @@ export const demoApi = {
   deleteOrg: async () => { throw new Error('Not available in the demo') },
   leaveOrg: async () => { throw new Error('Not available in the demo') },
 
-  getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: db.timeOff, defaults: db.defaults }),
+  getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: isAdmin() ? db.timeOff : db.timeOff.filter(t => t.user_id === db.me), defaults: db.defaults }),
   getWeek(_o, weekStart) {
     const schedule = db.schedules.find(s => s.period_start === weekStart) || null
     return wait({
@@ -107,6 +120,18 @@ export const demoApi = {
   removeMember: (_o, uid) => { db.members = db.members.filter(m => m.id !== uid); return wait() },
   addRule: (_o, row) => { const r = { params: {}, ...row, id: id(), organization_id: ORG }; db.rules.push(r); return wait(r) },
   deleteRule: rid => { db.rules = db.rules.filter(r => r.id !== rid); return wait() },
+
+  requestTimeOff: (_o, uid, d) => {
+    const r = { id: id(), organization_id: ORG, user_id: uid, start_date: d.start_date, end_date: d.end_date, reason: d.reason || null, status: 'pending', decided_by: null, decided_at: null, created_at: new Date().toISOString() }
+    db.timeOff.push(r); return wait(r)
+  },
+  decideTimeOff: (tid, status, by) => { const r = db.timeOff.find(t => t.id === tid); Object.assign(r, { status, decided_by: by, decided_at: new Date().toISOString() }); return wait(r) },
+  deleteTimeOff: tid => {
+    const r = db.timeOff.find(t => t.id === tid)
+    if (r && !isAdmin() && (r.user_id !== db.me || r.status !== 'pending')) return Promise.reject(new Error('Only your manager can cancel this'))
+    db.timeOff = db.timeOff.filter(t => t.id !== tid); return wait()
+  },
+  shiftsBetween: (_o, from, to) => wait(db.shifts.filter(s => s.date >= from && s.date <= to)),
 
   saveUsualWeek: (_o, uid, rows) => { db.defaults = db.defaults.filter(r => r.user_id !== uid).concat(rows.map(r => ({ ...r, id: id(), organization_id: ORG, user_id: uid }))); return wait() },
   saveWeekAvailability: (_o, uid, weekStart, rows) => {

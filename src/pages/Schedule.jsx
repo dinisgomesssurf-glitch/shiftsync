@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
 import { checkWeek, effectiveAvailability, openSlots, runGenerator, toEngineShifts, toSavePayload } from '../lib/engineAdapter'
 import { addDaysISO, DAYS, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekStartOf } from '../lib/dates'
+import { pendingInWeek, fmtRange } from '../lib/timeOff'
 import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
@@ -76,7 +77,10 @@ export default function Schedule() {
 
   // ── Things that need a look ──
   const why = o => w.report?.unfilled?.find(u => u.slot.date === o.date && u.slot.start === o.start && u.slot.end === o.end)?.summary?.split(': ').slice(1).join(': ')
+  const nameOf = id => d.members.find(m => m.id === id)?.name || 'Someone'
+  const asked = pendingInWeek(d.timeOff, weekStart).filter(t => d.members.some(m => m.id === t.user_id))
   const issues = [
+    ...asked.map(t => ({ key: `to-${t.id}`, title: `${nameOf(t.user_id)} asked for time off ${fmtRange(t)}`, detail: 'Until you approve it, they can still be put on shifts those days.', action: () => navigate('/time-off'), actionLabel: 'Review' })),
     ...requiredOpen.map(o => ({ bad: true, key: o.key, title: `${DAYS[o.weekday]} ${timeRange(o.start, o.end)} ${o.name} has nobody`, detail: why(o), action: () => setDialog({ type: 'assign', slot: o }) })),
     ...violations.filter(v => !(v.code === 'below_min_staff' && requiredOpen.length)).map((v, i) => ({ key: `v${i}`, title: v.message })),
   ]
@@ -139,6 +143,12 @@ export default function Schedule() {
         </div>
       ) : !hasShifts ? (
         <div className="card">
+          {asked.length > 0 && (
+            <div className="note note-warn spread">
+              <span>{asked.length === 1 ? `${nameOf(asked[0].user_id)} asked for time off this week.` : `${asked.length} time-off requests touch this week.`} Answer first so the schedule leaves those days free.</span>
+              <Button size="sm" onClick={() => navigate('/time-off')}>Review</Button>
+            </div>
+          )}
           <Empty title={`Nothing planned for ${(weekLabel(weekStart) || 'this week').toLowerCase()} yet`}
             action={<Button variant="primary" size="lg" icon="spark" onClick={() => build('all')} disabled={building}>{building ? 'Building…' : 'Build schedule'}</Button>}>
             ShiftSync fills your {d.templates.length} shifts from everyone&rsquo;s availability, keeps hours fair and follows the labour rules.
@@ -154,7 +164,7 @@ export default function Schedule() {
               {cost != null && <Tag>About {MONEY[d.org.currency] || ''}{Math.round(cost).toLocaleString()} in wages</Tag>}
               {!published && <Tag kind="action">Draft, only you can see it</Tag>}
             </div>
-            <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles}
+            <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles} timeOff={d.timeOff}
               onAdd={(memberId, date) => setDialog({ type: 'shift', memberId, date })}
               onEdit={shift => setDialog({ type: 'shift', shift })}
               onAssign={slot => setDialog({ type: 'assign', slot })} />
@@ -169,7 +179,7 @@ export default function Schedule() {
                   <div key={it.key} className={`issue${it.bad ? ' bad' : ''}`}>
                     <span className="dot" />
                     <span className="grow"><b>{it.title}</b>{it.detail && <span className="small muted" style={{ display: 'block' }}>{it.detail}</span>}</span>
-                    {it.action && <Button size="sm" onClick={it.action}>Assign</Button>}
+                    {it.action && <Button size="sm" onClick={it.action}>{it.actionLabel || 'Assign'}</Button>}
                   </div>
                 ))}
                 {issues.length > 5 && <button className="list-item" onClick={() => setShowAll(!showAll)}><span className="muted small">{showAll ? 'Show fewer' : `Show ${issues.length - 5} more`}</span></button>}

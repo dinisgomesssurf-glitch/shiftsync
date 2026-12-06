@@ -293,6 +293,25 @@ button.chip:hover { filter: brightness(.96); }
 .avail-row { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: start; padding: 14px 18px; }
 .avail-row .times { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
+/* ── Time off ── */
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--action); color: var(--ink); font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
+.tab-icon { position: relative; display: inline-flex; }
+.tab-icon .nav-badge { position: absolute; top: -4px; right: -12px; margin: 0; min-width: 18px; height: 18px; font-size: 11px; }
+.to-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; }
+.to-item.past { align-items: center; color: var(--ink-2); }
+.to-name { display: block; font-weight: 650; }
+.to-when { display: block; font-weight: 600; }
+.to-name + .to-when { font-weight: 500; }
+.to-reason { display: block; margin-top: 2px; }
+.to-hint { align-self: center; text-align: right; max-width: 14ch; }
+.to-clash { align-items: center; margin-top: 4px; }
+.to-actions { margin-top: 6px; }
+.g-cell.away { background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(42,31,51,.06) 7px 9px), var(--sunken); }
+.g-cell .away-tag { align-self: flex-start; font-size: 11.5px; font-weight: 650; padding: 2px 7px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--line-strong); pointer-events: none; }
+.g-cell .away-tag.pending { background: var(--warn-soft); color: var(--warn); box-shadow: none; }
+.day-card.away .d b { color: var(--ink-3); }
+.away-note { color: var(--warn); font-weight: 600; }
+
 /* ── Auth / wizard ── */
 .auth { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 .auth-form { display: grid; place-items: center; padding: 32px 24px; }

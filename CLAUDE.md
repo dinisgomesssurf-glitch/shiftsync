@@ -23,7 +23,7 @@ React 19 + Vite, react-router 7, TanStack Query, Supabase (Postgres + Auth + Edg
 ```
 npm install
 npm run dev         # http://localhost:5173  (demo at /demo)
-npm test            # vitest: engine + adapter tests (46 tests, must stay green)
+npm test            # vitest: engine + adapter tests (53 tests, must stay green)
 npm run typecheck   # tsc on src/engine
 npm run lint        # eslint
 npm run build       # production build into dist/
@@ -44,11 +44,11 @@ npm run build       # production build into dist/
 | `src/ui/` | Design system components (`kit.jsx`: Button, Input, Select, Switch, Dialog, Confirm, Menu…), `Icon`, `Toast`. |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
-| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
 
-Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?` and `/availability`. `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
+Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
 ## How the important pieces work
 
@@ -93,7 +93,7 @@ The `/ship` command walks through this.
 
 ## Known gaps (see docs/PRODUCT.md for the full roadmap)
 
-- Not built yet: time-off requests screen (the table and engine support exist), shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, translations (EN/PT/FR first), billing, landing page, legal pages.
+- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, translations (EN/PT/FR first), billing, landing page, legal pages.
 - The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
 - `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
 - No baseline migration for the May 2026 schema (see Database).
