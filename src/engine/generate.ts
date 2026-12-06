@@ -11,6 +11,9 @@
 //      simulated annealing, keeping the best rota seen.
 //   5. Check everything with the independent validator, and explain gaps.
 //
+// Fairness: each person's fair share of hours is proportional to how much useful
+// availability they offer, up to their target, so offering more earns more hours.
+//
 // Deterministic: the same input and seed always produce the same rota.
 
 import { requiredBreakMinutes } from './rulePacks'
@@ -25,7 +28,7 @@ import type {
 } from './types'
 import { validateSchedule } from './validate'
 
-export const ENGINE_VERSION = '2.0.0'
+export const ENGINE_VERSION = '2.1.0'
 
 export const PRESETS: Record<string, Weights> = {
   balanced: { coverage: 10, fairness: 4, preference: 2, pattern: 1, cost: 3 },
@@ -219,15 +222,57 @@ export function generate(input: GenerateInput): GenerateResult {
   }
   const feasible = (r: Rota, i: number, m: string) => eligible[i].includes(m) && dynamicReason(r, i, m) === null
 
-  // ── Targets for fairness ──
+  // ── Targets for fairness: more availability earns more hours ──
+  // "Offered" = minutes a person is free while there is work they could do,
+  // per day (capped at a working day), so availability outside shifts counts for nothing.
   const totalDemandMin = worked.reduce((a, b) => a + b, 0) + locked.reduce((a, l) => a + shiftSpan(l) - (l.breakMinutes || 0), 0)
-  const targeted = members.filter(m => m.targetHours != null && m.targetHours > 0)
-  const untargeted = members.filter(m => !(m.targetHours != null && m.targetHours > 0))
-  const targetedMin = targeted.reduce((a, m) => a + (m.targetHours as number) * 60 * weeks, 0)
-  const shareMin = untargeted.length ? Math.max(0, totalDemandMin - targetedMin) / untargeted.length : 0
+  const dayCapMin = (pack.maxDailyHours ?? 10) * 60
+  const offered = new Map<string, number>()
+  for (const m of members) {
+    const byDay = new Map<string, Interval[]>()
+    const add = (date: string, iv: Interval) => { if (!byDay.has(date)) byDay.set(date, []); byDay.get(date)!.push(iv) }
+    slots.forEach((s, i) => { if (eligible[i].includes(m.id)) add(s.date, ivs[i]) })
+    for (const l of locked) if (l.memberId === m.id) add(l.date, shiftInterval(l, P))
+    let total = 0
+    for (const list of byDay.values()) {
+      list.sort((a, b) => a.s - b.s)
+      let len = 0, s = -Infinity, e = -Infinity
+      for (const iv of list) {
+        if (iv.s > e) { if (e > s) len += e - s; s = iv.s; e = iv.e } else e = Math.max(e, iv.e)
+      }
+      if (e > s) len += e - s
+      total += Math.min(len, dayCapMin)
+    }
+    offered.set(m.id, total)
+  }
+  // Share the period's hours in proportion to what each person offers ("water filling"):
+  // first up to each person's target, then anything left over goes to whoever still has room.
+  const hardCap = (m: Member) => Math.min(
+    m.maxHours != null ? m.maxHours * 60 * weeks : Infinity,
+    pack.maxWeeklyHours != null ? pack.maxWeeklyHours * 60 * weeks : Infinity,
+    offered.get(m.id) || 0)
+  const alloc = new Map<string, number>(members.map(m => [m.id, 0]))
+  function waterFill(total: number, cap: (m: Member) => number): number {
+    let left = total
+    let active = members.filter(m => (offered.get(m.id) || 0) > 0 && cap(m) - alloc.get(m.id)! > 1e-6)
+    while (left > 1e-6 && active.length) {
+      const w = active.reduce((a, m) => a + offered.get(m.id)!, 0)
+      const room = (m: Member) => cap(m) - alloc.get(m.id)!
+      const full = active.filter(m => left * offered.get(m.id)! / w >= room(m))
+      if (!full.length) {
+        for (const m of active) alloc.set(m.id, alloc.get(m.id)! + left * offered.get(m.id)! / w)
+        return 0
+      }
+      for (const m of full) { left -= room(m); alloc.set(m.id, cap(m)) }
+      active = active.filter(m => !full.includes(m))
+    }
+    return left
+  }
+  const leftover = waterFill(totalDemandMin, m => Math.min(hardCap(m), m.targetHours != null && m.targetHours > 0 ? m.targetHours * 60 * weeks : Infinity))
+  if (leftover > 1e-6) waterFill(leftover, hardCap)
   const fairTarget = new Map<string, number>() // minutes for this period
   for (const m of members) {
-    let t = m.targetHours != null && m.targetHours > 0 ? m.targetHours * 60 * weeks : shareMin
+    let t = alloc.get(m.id) || 0
     const hist = input.historyHours?.[m.id]
     if (hist != null && m.targetHours) {
       const debt = (m.targetHours - hist / 4) * 60 * weeks // worked less than target recently → a bit more now
@@ -378,7 +423,7 @@ export function generate(input: GenerateInput): GenerateResult {
   const movable = slots.map((_, i) => i).filter(i => !pinned.has(i))
   const iterations = input.iterations ?? Math.min(6000, 300 + slots.length * 40)
   let best = rota.clone(), bestScore = current.total
-  const T0 = 0.5
+  const T0 = 0.1 // scaled to soft-score deltas (~0.01–0.3); hotter left easy extras unfilled
   for (let it = 0; it < iterations && movable.length; it++) {
     const T = T0 * (1 - it / iterations) + 1e-4
     const kind = rand()
@@ -489,7 +534,7 @@ export function generate(input: GenerateInput): GenerateResult {
     const rate = m.hourlyRate
     return {
       memberId: m.id, hours: Math.round(mins / 6) / 10, target: m.targetHours ?? null,
-      fairTarget: Math.round((fairTarget.get(m.id) || 0) / 6) / 10, shifts: l.length,
+      fairTarget: Math.round((fairTarget.get(m.id) || 0) / 6) / 10, offeredHours: Math.round((offered.get(m.id) || 0) / 6) / 10, shifts: l.length,
       cost: rate != null ? Math.round(mins / 60 * rate * 100) / 100 : null,
     }
   })

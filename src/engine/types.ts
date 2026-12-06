@@ -244,6 +244,8 @@ export interface MemberSummary {
   hours: number
   target: number | null
   fairTarget: number
+  /** Hours this person is free while there is work they could do (drives their fair share). */
+  offeredHours: number
   shifts: number
   cost: number | null
 }

@@ -135,3 +135,13 @@ export function DayPicker({ value, onChange, labels }) {
     </div>
   )
 }
+
+/** Folds away settings most people never need. Closed by default. */
+export function More({ title = 'More options', hint, children }) {
+  return (
+    <details className="more">
+      <summary><span className="grow"><b>{title}</b>{hint && <span className="small muted" style={{ display: 'block' }}>{hint}</span>}</span><Icon name="down" size={18} /></summary>
+      <div className="stack more-body">{children}</div>
+    </details>
+  )
+}
