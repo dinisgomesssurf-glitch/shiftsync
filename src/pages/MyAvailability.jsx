@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
 import { addDaysISO, dayLong, fmtDayMonth, fmtWeekRange, hhmm, weekLabel, weekStartOf } from '../lib/dates'
 import { t } from '../i18n'
-import { Button, LoadError, Segmented, Select, Spinner, Switch } from '../ui/kit'
+import { Button, LoadError, Segmented, Select, Spinner } from '../ui/kit'
 
 const ANY = { on: true, any: true, start: '09:00', end: '17:00' }
 const OFF = { on: false, any: true, start: '09:00', end: '17:00' }
@@ -40,15 +40,14 @@ function DayRows({ days, onChange, dates }) {
         <div key={i} className="avail-row">
           <div><b>{dayLong(i)}</b>{dates && <div className="small muted">{fmtDayMonth(dates[i])}</div>}</div>
           <div>
-            <Switch checked={d.on} onChange={on => set(i, { on })}><span className="sr-only">{dayLong(i)}: </span>{d.on ? t('avail.canWork') : t('avail.cantWork')}</Switch>
-            {d.on && (
+            <Segmented label={dayLong(i)} value={!d.on ? 'off' : d.any ? 'any' : 'set'}
+              onChange={v => set(i, v === 'off' ? { on: false } : { on: true, any: v === 'any' })}
+              options={[['off', t('avail.cantWork')], ['any', t('avail.any')], ['set', t('avail.between')]]} />
+            {d.on && !d.any && (
               <div className="times">
-                <Segmented label={t('avail.dayHours', { day: dayLong(i) })} value={d.any ? 'any' : 'set'} onChange={v => set(i, { any: v === 'any' })} options={[['any', t('avail.any')], ['set', t('avail.between')]]} />
-                {!d.any && <>
-                  <input className="input" type="time" step="900" aria-label={t('avail.from', { day: dayLong(i) })} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
-                  <span className="muted">{t('avail.and')}</span>
-                  <input className="input" type="time" step="900" aria-label={t('avail.until', { day: dayLong(i) })} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
-                </>}
+                <input className="input" type="time" step="900" aria-label={t('avail.from', { day: dayLong(i) })} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
+                <span className="muted">{t('avail.and')}</span>
+                <input className="input" type="time" step="900" aria-label={t('avail.until', { day: dayLong(i) })} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
               </div>
             )}
           </div>

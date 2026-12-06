@@ -142,6 +142,14 @@ button.list-item:hover { background: var(--paper); }
 .avatar.sm { width: 26px; height: 26px; font-size: 10.5px; }
 .avatar.lg { width: 52px; height: 52px; font-size: 17px; }
 
+.more { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.more > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; border-radius: var(--r-md); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.more > summary svg { transition: transform .15s; flex: none; }
+.more[open] > summary svg { transform: rotate(180deg); }
+.more-body { padding: 4px 14px 14px; }
+.avail-row .seg { flex-wrap: wrap; }
 .note { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: var(--sunken); font-size: 14px; }
 .note-warn { background: var(--warn-soft); color: #5F3900; }
 .note-bad { background: var(--bad-soft); color: #7A211A; }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, useAct, useApp, useOrgData } from '../data/hooks'
 import { dayShort, timeRange } from '../lib/dates'
 import { t } from '../i18n'
-import { Avatar, Button, Confirm, Dialog, Input, LoadError, Select, Spinner, Switch, Tag } from '../ui/kit'
+import { Avatar, Button, Confirm, Dialog, Input, LoadError, More, Select, Spinner, Switch, Tag } from '../ui/kit'
 import Icon from '../ui/Icon'
 import InviteCode from '../ui/InviteCode'
 
@@ -14,7 +14,7 @@ export default function Team() {
   const [dialog, setDialog] = useState(null)
   if (q.error) return <LoadError error={q.error} retry={q.refetch} />
   if (!q.data) return <Spinner />
-  const { members, roles, rules, defaults } = q.data
+  const { members, roles, defaults } = q.data
   const person = dialog?.person && members.find(m => m.id === dialog.person)
 
   return (
@@ -22,14 +22,13 @@ export default function Team() {
       <div className="page-head">
         <div><h1>{t('team.title')}</h1><p>{t('team.lead', { count: members.length })}</p></div>
         <div className="row">
-          <Button onClick={() => setDialog({ roles: true })}>{t('team.roles')}</Button>
+          <Button variant="quiet" onClick={() => setDialog({ roles: true })}>{t('team.roles')}</Button>
           <Button variant="primary" icon="plus" onClick={() => setDialog({ invite: true })}>{t('team.invite')}</Button>
         </div>
       </div>
 
       <div className="card card-flush list">
         {members.map(m => {
-          const myRules = rules.filter(r => r.member_id === m.id || r.other_member_id === m.id).length
           const hasUsual = defaults.some(x => x.user_id === m.id)
           return (
             <button key={m.id} type="button" className="list-item" onClick={() => setDialog({ person: m.id })}>
@@ -43,7 +42,6 @@ export default function Team() {
               </span>
               <span className="row-wrap" style={{ justifyContent: 'flex-end' }}>
                 {m.role === 'admin' && <Tag>{t('role.manager')}</Tag>}
-                {myRules > 0 && <Tag>{t('team.rules', { count: myRules })}</Tag>}
                 {!hasUsual && <Tag kind="warn">{t('team.noAvailability')}</Tag>}
               </span>
               <Icon name="right" size={16} />
@@ -88,7 +86,7 @@ function PersonDialog({ orgId, person, data, onClose }) {
   const { roles, rules, members } = data
   const [f, setF] = useState({
     target_hours: person.target_hours ?? '', max_hours: person.max_hours ?? '', hourly_rate: person.hourly_rate ?? '',
-    senior: person.senior !== false, contract_type: person.contract_type || '',
+    senior: person.senior !== false,
   })
   const [confirm, setConfirm] = useState(false)
   const [withId, setWithId] = useState('')
@@ -101,10 +99,11 @@ function PersonDialog({ orgId, person, data, onClose }) {
   const required = mine.filter(r => r.kind === 'required_on_shift')
   const others = members.filter(m => m.id !== person.id && !apart.some(r => r.member_id === m.id || r.other_member_id === m.id))
   const quiet = { refresh: ['org'] }
+  const extras = [f.max_hours !== '' && f.max_hours != null, !!maxShifts, !!alone, apart.length > 0, required.length > 0].filter(Boolean).length
 
   async function save() {
     const ok = await act(() => api.saveMember(orgId, person.id, {
-      target_hours: num(f.target_hours), max_hours: num(f.max_hours), hourly_rate: num(f.hourly_rate), senior: f.senior, contract_type: f.contract_type || null,
+      target_hours: num(f.target_hours), max_hours: num(f.max_hours), hourly_rate: num(f.hourly_rate), senior: f.senior, contract_type: person.contract_type || null,
     }), { done: t('person.saved', { name: first }), refresh: ['org'] })
     if (ok) onClose()
   }
@@ -121,16 +120,9 @@ function PersonDialog({ orgId, person, data, onClose }) {
       </>}>
       <div className="stack-lg">
         <section className="stack">
-          <h3>{t('person.hoursPay')}</h3>
           <div className="field-row">
             <Input label={t('person.target')} type="number" min="0" max="80" step="0.5" value={f.target_hours} onChange={set('target_hours')} hint={t('person.targetHint')} />
-            <Input label={t('person.max')} type="number" min="0" max="80" step="0.5" value={f.max_hours} onChange={set('max_hours')} hint={t('person.maxHint')} />
-          </div>
-          <div className="field-row">
             <Input label={t('person.pay', { currency: data.org.currency || 'EUR' })} type="number" min="0" step="0.05" value={f.hourly_rate} onChange={set('hourly_rate')} hint={t('person.payHint', { name: first })} />
-            <Select label={t('person.contract')} value={f.contract_type} onChange={set('contract_type')}>
-              <option value="">{t('contract.none')}</option>{['full_time', 'part_time', 'casual', 'volunteer'].map(c => <option key={c} value={c}>{t(`contract.${c}`)}</option>)}
-            </Select>
           </div>
         </section>
 
@@ -147,13 +139,12 @@ function PersonDialog({ orgId, person, data, onClose }) {
           </section>
         )}
 
-        <section className="stack">
-          <h3>{t('person.rules')}</h3>
-          <Switch checked={f.senior} onChange={v => setF(p => ({ ...p, senior: v }))}>{t('person.senior')}</Switch>
-          <Switch checked={!!alone} onChange={on => act(() => (on ? api.addRule(orgId, { kind: 'cant_be_alone', member_id: person.id }) : api.deleteRule(alone.id)), quiet)}>{t('person.alone')}</Switch>
+        <More title={t('common.moreOptions')} hint={extras ? t('person.extrasSet', { count: extras }) : t('person.moreHint')}>
+          <Input label={t('person.max')} type="number" min="0" max="80" step="0.5" value={f.max_hours} onChange={set('max_hours')} hint={t('person.maxHint')} />
           <Select label={t('person.maxShifts')} value={maxShifts?.params?.max || ''} onChange={e => setMaxShifts(e.target.value)}>
             <option value="">{t('person.noLimit')}</option>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}
           </Select>
+          <Switch checked={!!alone} onChange={on => act(() => (on ? api.addRule(orgId, { kind: 'cant_be_alone', member_id: person.id }) : api.deleteRule(alone.id)), quiet)}>{t('person.alone')}</Switch>
           <div className="field">
             <span className="label">{t('person.apart')}</span>
             <div className="row-wrap">
@@ -174,7 +165,8 @@ function PersonDialog({ orgId, person, data, onClose }) {
                 <button type="button" className="icon-btn" style={{ width: 24, height: 24 }} aria-label={t('common.remove')} onClick={() => act(() => api.deleteRule(r.id), quiet)}><Icon name="close" size={14} /></button></span>)}</div>
             </div>
           )}
-        </section>
+          <Switch checked={f.senior} onChange={v => setF(p => ({ ...p, senior: v }))}>{t('person.senior')}</Switch>
+        </More>
       </div>
       {confirm && <Confirm title={t('person.removeTitle', { name: first })} confirmLabel={t('common.remove')} onClose={() => setConfirm(false)}
         onConfirm={async () => { if (await act(() => api.removeMember(orgId, person.id), { done: t('person.removed', { name: first }), refresh: ['org', 'week'] })) onClose() }}>

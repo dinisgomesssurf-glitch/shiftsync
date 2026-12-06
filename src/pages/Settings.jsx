@@ -5,7 +5,7 @@ import { api, IS_DEMO, useAct, useApp, useOrgData } from '../data/hooks'
 import { RULE_PACKS } from '../lib/engineAdapter'
 import { dayShort, daysShort, daypart, hhmm, timeRange } from '../lib/dates'
 import { t } from '../i18n'
-import { Button, Confirm, DayPicker, Dialog, Input, LoadError, Select, Spinner, Switch } from '../ui/kit'
+import { Button, Confirm, DayPicker, Dialog, Input, LoadError, More, Select, Spinner, Switch } from '../ui/kit'
 import HoursEditor from '../ui/HoursEditor'
 
 export default function Settings() {
@@ -176,18 +176,21 @@ function SchedulingSection({ data }) {
   return (
     <section id="scheduling" className="card stack">
       <h2>{t('settings.scheduling')}</h2>
-      <Select label={t('sched.preset')} value={o.generation_preset || 'balanced'} onChange={e => save({ generation_preset: e.target.value })}>
-        {['balanced', 'cover_first', 'save_money'].map(p => <option key={p} value={p}>{t(`sched.${p}`)}</option>)}
-      </Select>
-      <div className="field-row">
-        <Input label={t('sched.budget', { currency: o.currency || 'EUR' })} type="number" min="0" step="10" placeholder={t('sched.noBudget')} value={budget} onChange={e => setBudget(e.target.value)}
-          onBlur={() => { const v = budget === '' ? null : Number(budget); if (v !== (o.labor_budget == null ? null : Number(o.labor_budget))) save({ labor_budget: v }) }} hint={t('sched.budgetHint')} />
-        <Select label={t('sched.minStaff')} value={o.min_staff_while_open ?? 0} onChange={e => save({ min_staff_while_open: Number(e.target.value) })} hint={t('sched.minStaffHint')}>
-          <option value={0}>{t('sched.noMinimum')}</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
-        </Select>
-      </div>
-      <Switch checked={o.assume_available !== false} onChange={v => save({ assume_available: v })}>{t('sched.assume')}</Switch>
       <Switch checked={o.staff_see_team !== false} onChange={v => save({ staff_see_team: v })}>{t('sched.seeTeam')}</Switch>
+      <Switch checked={o.assume_available !== false} onChange={v => save({ assume_available: v })}>{t('sched.assume')}</Switch>
+      <More title={t('sched.moreTitle')} hint={t('sched.moreHint')}>
+        <Select label={t('sched.preset')} value={o.generation_preset || 'balanced'} onChange={e => save({ generation_preset: e.target.value })}>
+          {['balanced', 'cover_first', 'save_money'].map(p => <option key={p} value={p}>{t(`sched.${p}`)}</option>)}
+        </Select>
+        <div className="field-row">
+          <Input label={t('sched.budget', { currency: o.currency || 'EUR' })} type="number" min="0" step="10" placeholder={t('sched.noBudget')} value={budget} onChange={e => setBudget(e.target.value)}
+            onBlur={() => { const v = budget === '' ? null : Number(budget); if (v !== (o.labor_budget == null ? null : Number(o.labor_budget))) save({ labor_budget: v }) }} hint={t('sched.budgetHint')} />
+          <Select label={t('sched.minStaff')} value={o.min_staff_while_open ?? 0} onChange={e => save({ min_staff_while_open: Number(e.target.value) })} hint={t('sched.minStaffHint')}>
+            <option value={0}>{t('sched.noMinimum')}</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+          </Select>
+        </div>
+        <p className="small muted">{t('sched.fairNote')}</p>
+      </More>
     </section>
   )
 }

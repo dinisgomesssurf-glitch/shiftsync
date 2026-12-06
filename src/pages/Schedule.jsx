@@ -8,7 +8,7 @@ import { unfilledText, violationText } from '../i18n/engineText'
 import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
-import WeekGrid, { Legend } from './schedule/WeekGrid'
+import WeekGrid from './schedule/WeekGrid'
 import { AssignDialog, ShiftDialog } from './schedule/ShiftDialogs'
 
 export default function Schedule() {
@@ -118,7 +118,7 @@ export default function Schedule() {
             ]} trigger={p => <Button {...p} disabled={building}>{building ? t('schedule.building') : t('schedule.rebuild')}<Icon name="down" size={16} /></Button>} />
             {published
               ? <Tag kind="good"><Icon name="check" size={14} />{t('schedule.published')}</Tag>
-              : <Button variant="primary" icon="send" onClick={publish}>{t('schedule.publish')}</Button>}
+              : <Button variant="primary" icon="send" onClick={() => (requiredOpen.length ? setDialog({ type: 'publish' }) : publish())}>{t('schedule.publish')}</Button>}
           </div>
         )}
       </div>
@@ -150,15 +150,13 @@ export default function Schedule() {
           <div>
             <div className="stats">
               <Tag kind={requiredOpen.length ? 'bad' : 'good'}>{requiredOpen.length ? t('schedule.toFill', { count: requiredOpen.length }) : t('schedule.allCovered')}</Tag>
-              <Tag>{t('schedule.planned', { hours: <span className="num">{fmtHours(totalHours)}</span> })}</Tag>
-              {cost != null && <Tag>{t('schedule.wages', { amount: fmtMoney(cost, d.org.currency) })}</Tag>}
+              <Tag>{cost != null ? t('schedule.hoursCost', { hours: <span className="num">{fmtHours(totalHours)}</span>, amount: fmtMoney(cost, d.org.currency) }) : <span className="num">{fmtHours(totalHours)}</span>}</Tag>
               {!published && <Tag kind="action">{t('schedule.draft')}</Tag>}
             </div>
             <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles}
               onAdd={(memberId, date) => setDialog({ type: 'shift', memberId, date })}
               onEdit={shift => setDialog({ type: 'shift', shift })}
               onAssign={slot => setDialog({ type: 'assign', slot })} />
-            <Legend />
           </div>
 
           {issues.length > 0 && (
@@ -181,7 +179,8 @@ export default function Schedule() {
 
       {dialog?.type === 'shift' && <ShiftDialog ctx={ctx} shifts={shifts} shift={dialog.shift} memberId={dialog.memberId} date={dialog.date} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
       {dialog?.type === 'assign' && <AssignDialog ctx={ctx} shifts={shifts} slot={dialog.slot} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'rebuild' && <Confirm title={t('schedule.rebuildTitle')} confirmLabel={t('schedule.rebuild')} onConfirm={() => build('all')} onClose={() => setDialog(null)}>{t('schedule.rebuildBody')}</Confirm>}
+      {dialog?.type === 'rebuild' && <Confirm title={t('schedule.rebuildTitle')} confirmLabel={t('schedule.rebuildConfirm')} onConfirm={() => build('all')} onClose={() => setDialog(null)}>{t('schedule.rebuildBody')}</Confirm>}
+      {dialog?.type === 'publish' && <Confirm title={t('schedule.publishGapsTitle', { count: requiredOpen.length })} confirmLabel={t('schedule.publishAnyway')} onConfirm={publish} onClose={() => setDialog(null)}>{t('schedule.publishGapsBody')}</Confirm>}
       {dialog?.type === 'clear' && <Confirm title={t('schedule.clearTitle')} confirmLabel={t('schedule.clearButton')} onClose={() => setDialog(null)}
         onConfirm={() => act(() => api.saveSchedule(schedule.id, [], schedule.version), { done: t('schedule.cleared'), refresh: ['week'] })}>{t('schedule.clearBody')}</Confirm>}
     </div>

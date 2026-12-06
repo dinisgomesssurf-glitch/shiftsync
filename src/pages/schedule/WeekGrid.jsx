@@ -80,15 +80,3 @@ export default function WeekGrid({ weekStart, members, shifts, open = [], availa
     </div>
   )
 }
-
-export function Legend() {
-  return (
-    <div className="legend" aria-label={t('legend.label')}>
-      <span><i style={{ background: 'var(--morning)' }} />{t('legend.morning')}</span>
-      <span><i style={{ background: 'var(--midday)' }} />{t('legend.midday')}</span>
-      <span><i style={{ background: 'var(--evening)' }} />{t('legend.evening')}</span>
-      <span><i style={{ background: 'var(--night)' }} />{t('legend.night')}</span>
-      <span><i style={{ background: 'repeating-linear-gradient(135deg, #fff 0 3px, #d9cfbf 3px 5px)' }} />{t('legend.unavailable')}</span>
-    </div>
-  )
-}
