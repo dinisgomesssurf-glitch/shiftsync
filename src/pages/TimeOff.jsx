@@ -4,6 +4,7 @@ import { api, useAct, useApp, useOrgData, useShiftsBetween } from '../data/hooks
 import { todayISO, weekStartOf } from '../lib/dates'
 import { clashes, dayCount, fmtRange, groupRequests, shiftsDuring } from '../lib/timeOff'
 import { Avatar, Button, Confirm, Dialog, Input, LoadError, Spinner, Tag } from '../ui/kit'
+import { useToast } from '../ui/Toast'
 
 // Time off. Staff ask for days off and see what happened to their requests.
 // Managers see the same screen with everyone's requests and approve or decline.
@@ -26,8 +27,8 @@ export default function TimeOff() {
         <div>
           <h1>Time off</h1>
           <p>{isManager
-            ? 'Approve requests here. Approved days stay free when you build the schedule.'
-            : 'Ask for days off. Once your manager approves, you won’t be put on shifts those days.'}</p>
+            ? 'Answer requests here. Nobody is put on shifts on days they asked off, unless you decline.'
+            : 'Ask for days off. You won’t be put on shifts those days unless your manager declines.'}</p>
         </div>
         <Button variant="primary" icon="plus" onClick={() => setAsking(true)}>Ask for time off</Button>
       </div>
@@ -127,10 +128,13 @@ function ManagerView({ requests, members }) {
   const shiftsQ = useShiftsBetween(org.id, today, until, open.length > 0)
   const shifts = shiftsQ.data || []
 
-  const decide = (t, status) => act(() => api.decideTimeOff(t.id, status, profile.id), {
-    done: status === 'approved' ? `Approved. ${first(t)} won’t be scheduled ${fmtRange(t)}.` : `Declined. ${first(t)} can see your answer.`,
-    refresh: ['org'],
-  })
+  const toast = useToast()
+  async function decide(t, status) {
+    if (!(await act(() => api.decideTimeOff(t.id, status, profile.id), { refresh: ['org'] }))) return
+    const res = t.user_id === profile.id ? null : await api.notifyTimeOff(t.id)
+    const told = res?.sent ? ` We’ve emailed ${first(t)}.` : ''
+    toast(status === 'approved' ? `Approved. ${first(t)} won’t be scheduled ${fmtRange(t)}.${told}` : `Declined. ${first(t)} can be put on shifts those days now.${told}`)
+  }
 
   const clash = t => {
     const during = shiftsDuring(shifts, t).filter(s => s.date >= today).sort((a, b) => a.date.localeCompare(b.date))
@@ -138,7 +142,7 @@ function ManagerView({ requests, members }) {
     if (!n) return null
     return (
       <div className="note note-warn small to-clash">
-        <span className="grow">{first(t)} already has {n} {n === 1 ? 'shift' : 'shifts'} on these days.{t.status === 'approved' ? ' Change them on the schedule.' : ' If you approve, they’ll be flagged on the schedule for you to change.'}</span>
+        <span className="grow">{first(t)} already has {n} {n === 1 ? 'shift' : 'shifts'} on these days.{t.status === 'approved' ? ' Change them on the schedule.' : ' They’re flagged on the schedule. Change them, or decline the request.'}</span>
         <Button size="sm" onClick={() => navigate(`/schedule/${weekStartOf(during[0].date)}`)}>View week</Button>
       </div>
     )

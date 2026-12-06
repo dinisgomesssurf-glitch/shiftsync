@@ -23,7 +23,7 @@ React 19 + Vite, react-router 7, TanStack Query, Supabase (Postgres + Auth + Edg
 ```
 npm install
 npm run dev         # http://localhost:5173  (demo at /demo)
-npm test            # vitest: engine + adapter tests (53 tests, must stay green)
+npm test            # vitest: engine + adapter tests (54 tests, must stay green)
 npm run typecheck   # tsc on src/engine
 npm run lint        # eslint
 npm run build       # production build into dist/
@@ -47,6 +47,7 @@ npm run build       # production build into dist/
 | `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
+| `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined. |
 
 Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
@@ -87,7 +88,7 @@ Supabase project `goubymjacnemggyhmonu` (name `shiftsync`, region eu-west-2, fre
 3. Open a pull request. Vercel builds a preview for every branch. Preview URLs are protected; to show one to someone without a Vercel login, create a share link (Vercel MCP `get_access_to_vercel_url`; links last about 23 hours).
 4. Check UI changes in a browser: desktop and phone width, `/demo` in both Manager and Staff view.
 5. With Dinis's OK: apply any migration, then merge. Merging to `main` deploys production on Vercel.
-6. If the edge function changed, deploy it (Supabase MCP `deploy_edge_function`, `verify_jwt: true`).
+6. If an edge function changed, deploy it (Supabase MCP `deploy_edge_function`, `verify_jwt: true`).
 
 The `/ship` command walks through this.
 

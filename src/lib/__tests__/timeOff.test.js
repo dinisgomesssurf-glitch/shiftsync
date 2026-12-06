@@ -58,9 +58,11 @@ describe('time off blocks scheduling', () => {
       expect(daysOf(result.shifts, 'u1').filter(d => d >= '2026-12-08' && d <= '2026-12-10')).toEqual([])
     }
   })
-  it('ignores pending and declined requests', () => {
-    const timeOff = [row('a', 'u1', '2026-12-07', '2026-12-13', 'pending'), row('b', 'u2', '2026-12-07', '2026-12-13', 'rejected')]
-    const { input } = runGenerator({ ...base, timeOff, seed: 1 })
-    expect(input.timeOff).toEqual([])
+  it('also blocks requests still waiting for an answer, but not declined ones', () => {
+    const timeOff = [row('a', 'u1', '2026-12-08', '2026-12-09', 'pending'), row('b', 'u2', '2026-12-07', '2026-12-13', 'rejected')]
+    const { input, result } = runGenerator({ ...base, timeOff, seed: 1 })
+    expect(input.timeOff).toEqual([{ memberId: 'u1', startDate: '2026-12-08', endDate: '2026-12-09', status: 'pending' }])
+    expect(daysOf(result.shifts, 'u1').filter(d => d === '2026-12-08' || d === '2026-12-09')).toEqual([])
+    expect(daysOf(result.shifts, 'u2').length).toBeGreaterThan(0)
   })
 })

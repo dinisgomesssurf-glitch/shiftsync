@@ -80,7 +80,7 @@ export default function Schedule() {
   const nameOf = id => d.members.find(m => m.id === id)?.name || 'Someone'
   const asked = pendingInWeek(d.timeOff, weekStart).filter(t => d.members.some(m => m.id === t.user_id))
   const issues = [
-    ...asked.map(t => ({ key: `to-${t.id}`, title: `${nameOf(t.user_id)} asked for time off ${fmtRange(t)}`, detail: 'Until you approve it, they can still be put on shifts those days.', action: () => navigate('/time-off'), actionLabel: 'Review' })),
+    ...asked.map(t => ({ key: `to-${t.id}`, title: `${nameOf(t.user_id)} asked for time off ${fmtRange(t)}`, detail: 'They won’t be put on shifts those days unless you decline.', action: () => navigate('/time-off'), actionLabel: 'Review' })),
     ...requiredOpen.map(o => ({ bad: true, key: o.key, title: `${DAYS[o.weekday]} ${timeRange(o.start, o.end)} ${o.name} has nobody`, detail: why(o), action: () => setDialog({ type: 'assign', slot: o }) })),
     ...violations.filter(v => !(v.code === 'below_min_staff' && requiredOpen.length)).map((v, i) => ({ key: `v${i}`, title: v.message })),
   ]
@@ -145,7 +145,7 @@ export default function Schedule() {
         <div className="card">
           {asked.length > 0 && (
             <div className="note note-warn spread">
-              <span>{asked.length === 1 ? `${nameOf(asked[0].user_id)} asked for time off this week.` : `${asked.length} time-off requests touch this week.`} Answer first so the schedule leaves those days free.</span>
+              <span>{asked.length === 1 ? `${nameOf(asked[0].user_id)} asked for time off this week.` : `${asked.length} time-off requests touch this week.`} Those days are kept free unless you decline.</span>
               <Button size="sm" onClick={() => navigate('/time-off')}>Review</Button>
             </div>
           )}

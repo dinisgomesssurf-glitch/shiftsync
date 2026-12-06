@@ -126,6 +126,7 @@ export const demoApi = {
     db.timeOff.push(r); return wait(r)
   },
   decideTimeOff: (tid, status, by) => { const r = db.timeOff.find(t => t.id === tid); Object.assign(r, { status, decided_by: by, decided_at: new Date().toISOString() }); return wait(r) },
+  notifyTimeOff: () => wait({ sent: 1 }),
   deleteTimeOff: tid => {
     const r = db.timeOff.find(t => t.id === tid)
     if (r && !isAdmin() && (r.user_id !== db.me || r.status !== 'pending')) return Promise.reject(new Error('Only your manager can cancel this'))
