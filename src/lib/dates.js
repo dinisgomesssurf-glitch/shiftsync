@@ -1,7 +1,12 @@
 // Date and time helpers for the UI. Dates are ISO strings ("2026-11-16"),
-// times are "HH:MM". Weeks start on Monday.
-export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-export const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+// times are "HH:MM". Weeks start on Monday. Text follows the current language.
+import { fmtNumber, getLocale, intlLocale, t } from '../i18n'
+
+/** Short weekday names, Monday first: ['Mon', …] or ['Lun', …]. */
+export const daysShort = () => t('days.short')
+/** Weekday name, 0 = Monday. */
+export const dayShort = i => t('days.short')[i]
+export const dayLong = i => t('days.long')[i]
 
 const pad = n => String(n).padStart(2, '0')
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -18,22 +23,36 @@ export function isISODate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || '') }
 
 export function toMins(t) { if (!t || !t.includes(':')) return 0; const [h, m] = t.split(':').map(Number); return h * 60 + m }
 export const hhmm = t => (t || '').slice(0, 5)
-/** "08:30" → "8:30", "14:00" → "14" — compact for shift chips. */
-export function shortTime(t) { const [h, m] = hhmm(t).split(':'); return m === '00' ? String(Number(h)) : `${Number(h)}:${m}` }
+/** Compact time for shift chips. English: "08:30" → "8:30", "14:00" → "14". French: "8h30", "14h". */
+export function shortTime(time) {
+  const [h, m] = hhmm(time).split(':')
+  if (getLocale().startsWith('fr')) return `${Number(h)}h${m === '00' ? '' : m}`
+  return m === '00' ? String(Number(h)) : `${Number(h)}:${m}`
+}
 export function timeRange(a, b) { return `${shortTime(a)}–${shortTime(b)}` }
 export function spanMinutes(a, b) { let m = toMins(b) - toMins(a); if (m <= 0) m += 1440; return m }
-export function fmtHours(h) { const r = Math.round(h * 10) / 10; return `${Number.isInteger(r) ? r : r.toFixed(1)}h` }
+/** 12.5 → "12.5h" or "12,5 h". */
+export function fmtHours(h) { return t('hours.unit', { n: fmtNumber(Math.round(h * 10) / 10, { maximumFractionDigits: 1 }) }) }
 
 export function fmtWeekRange(ws) {
   const a = parseISO(ws), b = parseISO(addDaysISO(ws, 6))
-  const mo = d => d.toLocaleDateString('en-GB', { month: 'short' })
+  const mo = d => d.toLocaleDateString(intlLocale(), { month: 'short' })
   return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${mo(b)}` : `${a.getDate()} ${mo(a)} – ${b.getDate()} ${mo(b)}`
 }
 export function weekLabel(ws) {
   const diff = Math.round((parseISO(ws) - parseISO(weekStartOf())) / (7 * 86400000))
-  return diff === 0 ? 'This week' : diff === 1 ? 'Next week' : diff === -1 ? 'Last week' : null
+  return diff === 0 ? t('week.this') : diff === 1 ? t('week.next') : diff === -1 ? t('week.last') : null
 }
-export function fmtDayLong(s) { return parseISO(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) }
+/** Which of this / next / last week, or null. */
+export function weekRelative(ws) {
+  const diff = Math.round((parseISO(ws) - parseISO(weekStartOf())) / (7 * 86400000))
+  return diff === 0 ? 'this' : diff === 1 ? 'next' : diff === -1 ? 'last' : null
+}
+export function fmtDayLong(s) { return parseISO(s).toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'short' }) }
+/** "Mon 7 Dec" or "lun. 7 déc." */
+export function fmtDayShort(s) { return parseISO(s).toLocaleDateString(intlLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) }
+/** "7 Dec" or "7 déc." */
+export function fmtDayMonth(s) { return parseISO(s).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' }) }
 
 export function initials(name) { return (name || '?').split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2) }
 const TINTS = ['#FFD9B8', '#FFE7A3', '#CFE8C2', '#C9E4F2', '#E3D2F4', '#F9CFD8', '#D8E6B5', '#F4D6B8']

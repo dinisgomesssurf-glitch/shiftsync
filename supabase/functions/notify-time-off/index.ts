@@ -2,7 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js@2"
 
 // Emails the person who asked for time off when a manager approves or declines it.
-// Called by the app right after the decision: POST { time_off_id }.
+// Called by the app right after the decision: POST { time_off_id, lang? }.
+// lang is 'en' (default) or 'fr-CA': the language the deciding manager uses in the app.
 // Only a manager of that business can trigger it, and only for a request decided
 // in the last 15 minutes, so it can't be used to send old or repeated emails.
 
@@ -18,29 +19,51 @@ function esc(s: string) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 }
 
-function fmtRange(start: string, end: string) {
+type Lang = 'en' | 'fr-CA'
+// Email text per language. Keep in step with the app's wording (src/i18n).
+const TEXT = {
+  en: {
+    intl: 'en-GB',
+    approvedHead: 'Time off approved', declinedHead: 'Time off declined',
+    approved: (r: string) => `Your manager approved your time off for <strong>${r}</strong>. You won’t be put on shifts those days.`,
+    declined: (r: string) => `Your manager declined your time off for <strong>${r}</strong>. You could be put on shifts those days. If you have questions, talk to your manager.`,
+    hi: (n: string) => `Hi ${n},`, cta: 'See your time off',
+    footer: (o: string) => `You’re receiving this because you asked for time off at ${o} on ShiftSync.`,
+    yourBusiness: 'your business', there: 'there',
+  },
+  'fr-CA': {
+    intl: 'fr-CA',
+    approvedHead: 'Congé approuvé', declinedHead: 'Congé refusé',
+    approved: (r: string) => `Votre gestionnaire a approuvé votre congé pour <strong>${r}</strong>. Vous ne serez pas mis·e à l’horaire ces jours-là.`,
+    declined: (r: string) => `Votre gestionnaire a refusé votre congé pour <strong>${r}</strong>. Vous pourriez être mis·e à l’horaire ces jours-là. Si vous avez des questions, parlez-en à votre gestionnaire.`,
+    hi: (n: string) => `Bonjour ${n},`, cta: 'Voir vos congés',
+    footer: (o: string) => `Vous recevez ce courriel parce que vous avez demandé un congé chez ${o} sur ShiftSync.`,
+    yourBusiness: 'votre commerce', there: '',
+  },
+}
+
+function fmtRange(start: string, end: string, lang: Lang) {
   const f = (iso: string) => new Date(iso + 'T00:00:00Z')
-    .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .toLocaleDateString(TEXT[lang].intl, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
   return start === end ? f(start) : `${f(start)} – ${f(end)}`
 }
 
-function buildHtml(o: { firstName: string; orgName: string; range: string; approved: boolean; appUrl: string }) {
-  const headline = o.approved ? 'Time off approved' : 'Time off declined'
-  const body = o.approved
-    ? `Your manager approved your time off for <strong>${esc(o.range)}</strong>. You won’t be put on shifts those days.`
-    : `Your manager declined your time off for <strong>${esc(o.range)}</strong>. You could be put on shifts those days. If you have questions, talk to your manager.`
+function buildHtml(o: { firstName: string; orgName: string; range: string; approved: boolean; appUrl: string; lang: Lang }) {
+  const tx = TEXT[o.lang]
+  const headline = o.approved ? tx.approvedHead : tx.declinedHead
+  const body = o.approved ? tx.approved(esc(o.range)) : tx.declined(esc(o.range))
   const accent = o.approved ? '#2E7D4F' : '#B3362B'
   return `<!doctype html>
-<html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FFFBF6;margin:0;padding:24px;color:#2A1F33">
+<html lang="${o.lang}"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FFFBF6;margin:0;padding:24px;color:#2A1F33">
 <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:18px;padding:32px;border:1.5px solid #EBE3D6">
   <div style="font-size:12px;font-weight:700;color:${accent};text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">${headline}</div>
   <h1 style="margin:0 0 20px 0;font-size:24px;font-weight:700">${esc(o.orgName)}</h1>
-  <p style="font-size:15px;margin:0 0 12px;line-height:1.5">Hi ${esc(o.firstName)},</p>
+  <p style="font-size:15px;margin:0 0 12px;line-height:1.5">${tx.hi(esc(o.firstName)).replace(' ,', ',')}</p>
   <p style="font-size:15px;margin:0 0 24px;line-height:1.5;color:#5E5368">${body}</p>
   <div style="text-align:center">
-    <a href="${esc(o.appUrl)}/time-off" style="display:inline-block;background:#FF8A3D;color:#2A1F33;text-decoration:none;padding:12px 26px;border-radius:999px;font-weight:700;font-size:15px">See your time off</a>
+    <a href="${esc(o.appUrl)}/time-off" style="display:inline-block;background:#FF8A3D;color:#2A1F33;text-decoration:none;padding:12px 26px;border-radius:999px;font-weight:700;font-size:15px">${tx.cta}</a>
   </div>
-  <div style="font-size:12px;color:#8E8496;margin-top:28px;text-align:center">You’re receiving this because you asked for time off at ${esc(o.orgName)} on ShiftSync.</div>
+  <div style="font-size:12px;color:#8E8496;margin-top:28px;text-align:center">${tx.footer(esc(o.orgName))}</div>
 </div>
 </body></html>`
 }
@@ -49,7 +72,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
 
-  let body: { time_off_id?: string }
+  let body: { time_off_id?: string; lang?: string }
   try { body = await req.json() } catch { return json({ error: 'invalid JSON' }, 400) }
   if (!body.time_off_id) return json({ error: 'time_off_id required' }, 400)
 
@@ -89,17 +112,19 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   const row = t as any
-  const orgName = row.organizations?.name || 'your business'
-  const firstName = (row.profiles?.name || 'there').split(' ')[0]
+  const lang: Lang = body.lang === 'fr-CA' ? 'fr-CA' : 'en'
+  const tx = TEXT[lang]
+  const orgName = row.organizations?.name || tx.yourBusiness
+  const firstName = (row.profiles?.name || tx.there).split(' ')[0]
   const approved = t.status === 'approved'
-  const range = fmtRange(t.start_date, t.end_date)
+  const range = fmtRange(t.start_date, t.end_date, lang)
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${RESEND_API_KEY}` },
     body: JSON.stringify({
       from: RESEND_FROM, to: [email],
-      subject: `${approved ? 'Time off approved' : 'Time off declined'}: ${range} · ${orgName}`,
-      html: buildHtml({ firstName, orgName, range, approved, appUrl: APP_URL }),
+      subject: `${approved ? tx.approvedHead : tx.declinedHead}${lang === 'fr-CA' ? '\u00a0' : ''}: ${range} · ${orgName}`,
+      html: buildHtml({ firstName, orgName, range, approved, appUrl: APP_URL, lang }),
     }),
   })
   if (!r.ok) return json({ sent: 0, error: `email failed (${r.status})` }, 502)

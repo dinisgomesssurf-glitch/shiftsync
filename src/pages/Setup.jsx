@@ -7,9 +7,10 @@ import { Button, IconButton, Select, Spinner } from '../ui/kit'
 import HoursEditor, { isClosed } from '../ui/HoursEditor'
 import InviteCode from '../ui/InviteCode'
 import { Brand } from '../app/Shell'
+import { t } from '../i18n'
 
 const CURRENCY = { PT: 'EUR', ES: 'EUR', FR: 'EUR', DE: 'EUR', 'CA-QC': 'CAD', 'CA-ON': 'CAD', 'CA-BC': 'CAD' }
-const t = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const round15 = m => Math.round(m / 15) * 15
 
 /** Two overlapping shifts that cover a typical open day. */
@@ -19,8 +20,8 @@ function suggestShifts(hours) {
   const o = toMins(open[0].open_time), c = toMins(open[0].close_time)
   const mid = round15((o + c) / 2)
   return c - o <= 6 * 60
-    ? [{ name: 'Day shift', start: t(o), end: t(c), people: 1 }]
-    : [{ name: 'Opening', start: t(o), end: t(mid + 30), people: 1 }, { name: 'Closing', start: t(mid - 30), end: t(c), people: 1 }]
+    ? [{ name: t('setup.dayShift'), start: hm(o), end: hm(c), people: 1 }]
+    : [{ name: t('setup.opening'), start: hm(o), end: hm(mid + 30), people: 1 }, { name: t('setup.closing'), start: hm(mid - 30), end: hm(c), people: 1 }]
 }
 
 export default function Setup() {
@@ -64,38 +65,38 @@ export default function Setup() {
 
   return (
     <div className="wizard">
-      <div className="spread"><Brand /><Button variant="quiet" size="sm" onClick={() => navigate('/schedule')}>Finish later</Button></div>
-      <div className="progress" role="img" aria-label={`Step ${step + 1} of 3`}>{[0, 1, 2].map(i => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
+      <div className="spread"><Brand /><Button variant="quiet" size="sm" onClick={() => navigate('/schedule')}>{t('setup.finishLater')}</Button></div>
+      <div className="progress" role="img" aria-label={t('setup.step', { n: step + 1 })}>{[0, 1, 2].map(i => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
 
       {step === 0 && (
         <div className="stack-lg">
-          <div><h1>Where and when are you open?</h1><p className="muted" style={{ marginTop: 6 }}>Your location sets the labour rules ShiftSync checks for you, like breaks and rest between shifts.</p></div>
+          <div><h1>{t('setup.whereTitle')}</h1><p className="muted" style={{ marginTop: 6 }}>{t('setup.whereLead')}</p></div>
           <div className="card stack">
-            <Select label="Location" value={jurisdiction} onChange={e => setPlace(e.target.value)}>
-              {Object.values(RULE_PACKS).map(p => <option key={p.jurisdiction} value={p.jurisdiction}>{p.name}</option>)}
+            <Select label={t('setup.location')} value={jurisdiction} onChange={e => setPlace(e.target.value)}>
+              {Object.values(RULE_PACKS).map(p => <option key={p.jurisdiction} value={p.jurisdiction}>{t(`place.${p.jurisdiction}`)}</option>)}
             </Select>
-            <div><div className="label" style={{ marginBottom: 4 }}>Opening hours</div><HoursEditor hours={h} onChange={setHours} /></div>
+            <div><div className="label" style={{ marginBottom: 4 }}>{t('setup.openingHours')}</div><HoursEditor hours={h} onChange={setHours} /></div>
           </div>
         </div>
       )}
 
       {step === 1 && (
         <div className="stack-lg">
-          <div><h1>What shifts do you run?</h1><p className="muted" style={{ marginTop: 6 }}>Start with a typical day. These repeat on every day you&rsquo;re open, and you can fine-tune single days later in Settings.</p></div>
+          <div><h1>{t('setup.shiftsTitle')}</h1><p className="muted" style={{ marginTop: 6 }}>{t('setup.shiftsLead')}</p></div>
           {q.data.templates.length > 0 ? (
-            <div className="note">You already have {q.data.templates.length} shifts set up. Change them any time in Settings.</div>
+            <div className="note">{t('setup.haveShifts', { count: q.data.templates.length })}</div>
           ) : (
             <div className="card stack">
               {list.map((s, i) => (
                 <div key={i} className="row-wrap" style={{ alignItems: 'flex-end' }}>
-                  <div className="field grow" style={{ minWidth: 120 }}><label htmlFor={`n${i}`}>Name</label><input id={`n${i}`} className="input" value={s.name} onChange={e => setShift(i, { name: e.target.value })} /></div>
-                  <div className="field"><label htmlFor={`s${i}`}>From</label><input id={`s${i}`} className="input" type="time" step="900" value={s.start} onChange={e => setShift(i, { start: e.target.value })} /></div>
-                  <div className="field"><label htmlFor={`e${i}`}>To</label><input id={`e${i}`} className="input" type="time" step="900" value={s.end} onChange={e => setShift(i, { end: e.target.value })} /></div>
-                  <div className="field"><label htmlFor={`p${i}`}>People</label><input id={`p${i}`} className="input narrow" type="number" min="1" max="30" value={s.people} onChange={e => setShift(i, { people: e.target.value })} /></div>
-                  <IconButton icon="trash" label={`Remove ${s.name}`} onClick={() => setShifts(list.filter((_, j) => j !== i))} />
+                  <div className="field grow" style={{ minWidth: 120 }}><label htmlFor={`n${i}`}>{t('common.name')}</label><input id={`n${i}`} className="input" value={s.name} onChange={e => setShift(i, { name: e.target.value })} /></div>
+                  <div className="field"><label htmlFor={`s${i}`}>{t('common.from')}</label><input id={`s${i}`} className="input" type="time" step="900" value={s.start} onChange={e => setShift(i, { start: e.target.value })} /></div>
+                  <div className="field"><label htmlFor={`e${i}`}>{t('common.to')}</label><input id={`e${i}`} className="input" type="time" step="900" value={s.end} onChange={e => setShift(i, { end: e.target.value })} /></div>
+                  <div className="field"><label htmlFor={`p${i}`}>{t('setup.people')}</label><input id={`p${i}`} className="input narrow" type="number" min="1" max="30" value={s.people} onChange={e => setShift(i, { people: e.target.value })} /></div>
+                  <IconButton icon="trash" label={t('setup.removeShift', { name: s.name })} onClick={() => setShifts(list.filter((_, j) => j !== i))} />
                 </div>
               ))}
-              <div><Button icon="plus" size="sm" onClick={() => setShifts([...list, { name: 'Shift', start: '10:00', end: '16:00', people: 1 }])}>Add another shift</Button></div>
+              <div><Button icon="plus" size="sm" onClick={() => setShifts([...list, { name: t('setup.shift'), start: '10:00', end: '16:00', people: 1 }])}>{t('setup.addAnother')}</Button></div>
             </div>
           )}
         </div>
@@ -103,15 +104,15 @@ export default function Setup() {
 
       {step === 2 && (
         <div className="stack-lg">
-          <div><h1>Invite your team</h1><p className="muted" style={{ marginTop: 6 }}>Everyone creates their own account and enters this code. They then tell ShiftSync when they can work.</p></div>
+          <div><h1>{t('setup.inviteTitle')}</h1><p className="muted" style={{ marginTop: 6 }}>{t('setup.inviteLead')}</p></div>
           <div className="card"><InviteCode code={q.data.org.join_code} /></div>
-          <div className="note">You can build a first schedule straight away. Until someone sets their availability, ShiftSync treats them as free any time.</div>
+          <div className="note">{t('setup.inviteNote')}</div>
         </div>
       )}
 
       <div className="spread" style={{ marginTop: 28 }}>
-        {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : <span />}
-        <Button variant="primary" size="lg" onClick={next} disabled={busy}>{step === 2 ? 'Go to the schedule' : 'Continue'}</Button>
+        {step > 0 ? <Button onClick={() => setStep(step - 1)}>{t('common.back')}</Button> : <span />}
+        <Button variant="primary" size="lg" onClick={next} disabled={busy}>{step === 2 ? t('setup.goSchedule') : t('common.continue')}</Button>
       </div>
     </div>
   )

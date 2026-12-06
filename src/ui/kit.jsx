@@ -2,14 +2,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Icon from './Icon'
 import { initials, tintFor } from '../lib/dates'
+import { t } from '../i18n'
 
 export function Button({ variant, size, block, icon, children, className = '', ...rest }) {
   const cls = ['btn', variant && `btn-${variant}`, size && `btn-${size}`, block && 'btn-block', className].filter(Boolean).join(' ')
   return <button type="button" className={cls} {...rest}>{icon && <Icon name={icon} size={18} />}{children}</button>
 }
 
-export function IconButton({ icon, label, outlined, ...rest }) {
-  return <button type="button" className={`icon-btn${outlined ? ' outlined' : ''}`} aria-label={label} title={label} {...rest}><Icon name={icon} /></button>
+export function IconButton({ icon, label, outlined, className = '', ...rest }) {
+  return <button type="button" className={`icon-btn${outlined ? ' outlined' : ''} ${className}`} aria-label={label} title={label} {...rest}><Icon name={icon} /></button>
 }
 
 export function Field({ label, hint, error, children }) {
@@ -54,14 +55,14 @@ export function Avatar({ name, id, size }) {
 
 export function Tag({ kind, children }) { return <span className={`tag${kind ? ` tag-${kind}` : ''}`}>{children}</span> }
 
-export function Spinner() { return <div className="center-screen" style={{ minHeight: 240 }}><div className="spinner" role="status" aria-label="Loading" /></div> }
+export function Spinner() { return <div className="center-screen" style={{ minHeight: 240 }}><div className="spinner" role="status" aria-label={t('common.loading')} /></div> }
 
 export function Empty({ title, children, action }) {
   return <div className="empty"><h2>{title}</h2><p>{children}</p>{action}</div>
 }
 
 export function LoadError({ error, retry }) {
-  return <Empty title="This didn't load" action={<Button onClick={retry}>Try again</Button>}>{error?.message || 'Check your connection.'}</Empty>
+  return <Empty title={t('load.title')} action={<Button onClick={retry}>{t('load.retry')}</Button>}>{error?.message || t('load.connection')}</Empty>
 }
 
 export function Dialog({ title, subtitle, onClose, width, children, footer }) {
@@ -71,7 +72,7 @@ export function Dialog({ title, subtitle, onClose, width, children, footer }) {
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    ref.current?.querySelector('input, select, button:not([aria-label="Close"])')?.focus()
+    ref.current?.querySelector('input, select, button:not(.dialog-close)')?.focus()
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [onClose])
   return (
@@ -79,7 +80,7 @@ export function Dialog({ title, subtitle, onClose, width, children, footer }) {
       <div className="dialog" role="dialog" aria-modal="true" aria-label={title} ref={ref} style={width ? { '--w': `${width}px` } : undefined}>
         <div className="dialog-head">
           <div><h2>{title}</h2>{subtitle && <p className="muted small" style={{ marginTop: 3 }}>{subtitle}</p>}</div>
-          <IconButton icon="close" label="Close" onClick={onClose} />
+          <IconButton icon="close" className="dialog-close" label={t('common.close')} onClick={onClose} />
         </div>
         {children}
         {footer && <div className="dialog-foot">{footer}</div>}
@@ -92,7 +93,7 @@ export function Dialog({ title, subtitle, onClose, width, children, footer }) {
 export function Confirm({ title, children, confirmLabel, onConfirm, onClose }) {
   return (
     <Dialog title={title} onClose={onClose} width={400}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="ink" onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</Button></>}>
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="ink" onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</Button></>}>
       <p className="muted">{children}</p>
     </Dialog>
   )
@@ -127,7 +128,7 @@ export function Menu({ trigger, items, align = 'right', up }) {
 
 export function DayPicker({ value, onChange, labels }) {
   return (
-    <div className="daypick" role="group" aria-label="Days">
+    <div className="daypick" role="group" aria-label={t('common.days')}>
       {labels.map((d, i) => (
         <button key={d} type="button" aria-pressed={value.includes(i)}
           onClick={() => onChange(value.includes(i) ? value.filter(x => x !== i) : [...value, i].sort())}>{d}</button>
@@ -137,7 +138,7 @@ export function DayPicker({ value, onChange, labels }) {
 }
 
 /** Folds away settings most people never need. Closed by default. */
-export function More({ title = 'More options', hint, children }) {
+export function More({ title = t('common.moreOptions'), hint, children }) {
   return (
     <details className="more">
       <summary><span className="grow"><b>{title}</b>{hint && <span className="small muted" style={{ display: 'block' }}>{hint}</span>}</span><Icon name="down" size={18} /></summary>

@@ -145,10 +145,10 @@ export const supabaseApi = {
     .insert({ organization_id: orgId, user_id: userId, start_date, end_date, reason: reason || null, status: 'pending' }).select().single()),
   decideTimeOff: async (id, status, deciderId) => must(await supabase.from('time_off')
     .update({ status, decided_by: deciderId, decided_at: new Date().toISOString() }).eq('id', id).select().single()),
-  /** Emails the person their answer. Never throws: the decision is saved either way. */
-  async notifyTimeOff(id) {
+  /** Emails the person their answer, in lang ('en' | 'fr-CA'). Never throws: the decision is saved either way. */
+  async notifyTimeOff(id, lang) {
     try {
-      const { data, error } = await supabase.functions.invoke('notify-time-off', { body: { time_off_id: id } })
+      const { data, error } = await supabase.functions.invoke('notify-time-off', { body: { time_off_id: id, lang } })
       return error ? null : data
     } catch { return null }
   },

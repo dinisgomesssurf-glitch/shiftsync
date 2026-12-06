@@ -108,8 +108,10 @@ describe('small café, Lisbon (synthetic, clean)', () => {
       .violations.filter(v => v.code === 'time_off')
     expect(pending).toHaveLength(1)
     expect(pending[0].message).toContain('asked for time off')
+    expect(pending[0].params?.pending).toBe(1)
     const approved = validateSchedule({ ...base, shifts: [...base.shifts, extra] }).violations.filter(v => v.code === 'time_off')
     expect(approved[0].message).toContain('approved time off')
+    expect(approved[0].params?.pending).toBe(0)
   })
 
   it('catches daily, weekly and weekly-rest limits', () => {
@@ -136,5 +138,21 @@ describe('rule packs', () => {
   it('falls back from region to country and rejects unknown ones', () => {
     expect(getRulePack('PT-11').jurisdiction).toBe('PT')
     expect(() => getRulePack('XX')).toThrow()
+  })
+})
+
+describe('violations carry params so the UI can translate them', () => {
+  it('every violation has params with the facts its message states', () => {
+    const shifts = juiceBarMontreal.shifts.filter(s => !(s.date === '2026-05-04' && s.memberId === 'a'))
+    const vs = validateSchedule({ ...juiceBarMontreal, shifts }).violations
+    expect(vs.length).toBeGreaterThan(0)
+    for (const v of vs) {
+      expect(v.params, v.code).toBeTruthy()
+      expect(v.params!.date, v.code).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      if (v.memberId) expect(typeof v.params!.name, v.code).toBe('string')
+    }
+    const brk = vs.find(v => v.code === 'break_required')!
+    expect(brk.params).toMatchObject({ required: 30, planned: 0 })
+    expect(brk.params!.start).toMatch(/^\d{2}:\d{2}$/)
   })
 })

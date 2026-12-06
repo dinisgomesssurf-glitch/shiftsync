@@ -2,6 +2,7 @@
 // and the staff week view. Rows come straight from the `time_off` table:
 // { id, user_id, start_date, end_date, reason, status, decided_by, decided_at, created_at }.
 import { addDaysISO, parseISO } from './dates'
+import { intlLocale } from '../i18n'
 
 /** Does the request cover this date? (Both ends count.) */
 export const covers = (t, date) => date >= t.start_date && date <= t.end_date
@@ -17,8 +18,8 @@ export function dayCount(t) {
 /** "Sat 12 Dec" or "Mon 7 – Wed 9 Dec" or "Mon 28 Dec – Fri 1 Jan". */
 export function fmtRange(t) {
   const a = parseISO(t.start_date), b = parseISO(t.end_date)
-  const day = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })
-  const full = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  const day = d => d.toLocaleDateString(intlLocale(), { weekday: 'short', day: 'numeric' })
+  const full = d => d.toLocaleDateString(intlLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
   if (t.start_date === t.end_date) return full(a)
   if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return `${day(a)} – ${full(b)}`
   return `${full(a)} – ${full(b)}`

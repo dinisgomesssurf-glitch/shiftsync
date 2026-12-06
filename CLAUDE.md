@@ -12,7 +12,7 @@ ShiftSync builds staff rotas for small cafés, bars and shops (5–30 staff, mos
 - Dinis owns the product. He is a finance student, not a developer, and works on Windows. Explain changes in plain language: what changed for the user, not which function moved. Skip jargon, or explain it in a few words.
 - He decides product questions (what to build, pricing, wording a customer sees). Make technical calls yourself and say what you chose.
 - Ask before anything that touches production: applying a database migration, merging to `main` (which deploys), deploying the edge function, or deleting data. Everything else, just do it.
-- Conversation can be in English or Portuguese. Keep the app's own text in English for now (i18n is on the roadmap).
+- Conversation can be in English or Portuguese. The app's text is in English and Canadian French (see "Translations" below).
 
 ## Stack
 
@@ -23,7 +23,7 @@ React 19 + Vite, react-router 7, TanStack Query, Supabase (Postgres + Auth + Edg
 ```
 npm install
 npm run dev         # http://localhost:5173  (demo at /demo)
-npm test            # vitest: engine + adapter tests (58 tests, must stay green)
+npm test            # vitest: engine, adapter and translation tests (must stay green)
 npm run typecheck   # tsc on src/engine
 npm run lint        # eslint
 npm run build       # production build into dist/
@@ -42,12 +42,13 @@ npm run build       # production build into dist/
 | `src/data/demoApi.js` | Same interface, in memory, with a sample Montreal juice bar. Used when the URL starts with `/demo`. |
 | `src/data/hooks.js` | `useSession`, `useOrgData`, `useWeek`, `useAct` (run a change → toast → refresh queries). `api` is either the Supabase or demo API. |
 | `src/ui/` | Design system components (`kit.jsx`: Button, Input, Select, Switch, Dialog, Confirm, Menu…), `Icon`, `Toast`. |
+| `src/i18n/` | Translations: `en.js` (source), `fr-CA.js` (with `NEEDS_REVIEW`), `index.jsx` (`t()`, `I18nProvider`, `fmtMoney`), `engineText.js` (engine codes → sentences). |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
 | `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
-| `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined. |
+| `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined, in English or French (`lang` from the app). |
 
 Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
@@ -68,6 +69,7 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 - **Privacy:** no real staff names or data in the repo (fixtures use pseudonyms; Quebec Law 25 and GDPR apply). Never log or print keys, and never commit a secret.
 - **UI:** build screens from `src/ui/kit.jsx` and the classes in `styles.css`; don't add inline-styled one-offs or new CSS frameworks. Use the tokens: plum ink `--ink`, tangerine action `--action`, warm paper `--paper`. Shift chips are coloured by time of day (`daypart()`). Fonts are Bricolage Grotesque (headings) and Figtree (body). The direction Dinis chose is "warm and friendly".
 - **Copy:** sentence case, plain verbs, address the user as "you". Buttons say what they do ("Build schedule", "Publish"). Errors say what happened and how to fix it. Avoid jargon such as "template", "constraint" or "org" in the interface; say "shift", "rule", "business".
+- **Translations:** never hard-code interface text. Add a key to `src/i18n/en.js` and `src/i18n/fr-CA.js` and call `t('key', vars)`; plurals are `{ one, other }`. Use the date helpers (`dayShort`, `fmtHours`, `fmtDayLong`…) and `fmtMoney`, which follow the language. The engine returns codes + `params`; word them in `engineText.js`, not in the engine. Add doubtful French to `NEEDS_REVIEW`. `src/i18n/__tests__` fails if a key is missing in either language.
 - **Mobile:** staff screens are phone-first. Check new screens at 390px wide.
 - **Data access:** every new database call goes in `supabaseApi.js` and gets a matching function in `demoApi.js`, so the demo keeps working.
 
@@ -94,7 +96,7 @@ The `/ship` command walks through this.
 
 ## Known gaps (see docs/PRODUCT.md for the full roadmap)
 
-- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, translations (EN/PT/FR first), billing, landing page, legal pages.
+- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
 - The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
 - `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
 - No baseline migration for the May 2026 schema (see Database).

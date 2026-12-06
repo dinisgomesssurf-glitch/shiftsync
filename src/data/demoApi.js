@@ -2,6 +2,7 @@
 // Nothing is saved: reloading the page resets it. It lets anyone try the app
 // without an account, and lets us check screens without touching real data.
 import { addDaysISO, weekStartOf } from '../lib/dates'
+import { t } from '../i18n'
 
 let seq = 1000
 const id = () => String(++seq)
@@ -72,11 +73,11 @@ export const demoApi = {
   signOut: async () => { window.location.href = '/' },
 
   listOrgs: uid => wait([{ id: ORG, name: db.org.name, join_code: db.org.join_code, role: db.members.find(m => m.id === uid)?.role || 'member' }]),
-  createOrg: async () => { throw new Error('Creating a business is turned off in the demo') },
-  joinOrg: async () => { throw new Error('Joining a business is turned off in the demo') },
+  createOrg: async () => { throw new Error(t('error.demoCreate')) },
+  joinOrg: async () => { throw new Error(t('error.demoJoin')) },
   updateOrg: (_id, patch) => { Object.assign(db.org, patch); return wait(db.org) },
-  deleteOrg: async () => { throw new Error('Not available in the demo') },
-  leaveOrg: async () => { throw new Error('Not available in the demo') },
+  deleteOrg: async () => { throw new Error(t('error.demoOff')) },
+  leaveOrg: async () => { throw new Error(t('error.demoOff')) },
 
   getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: isAdmin() ? db.timeOff : db.timeOff.filter(t => t.user_id === db.me), defaults: db.defaults }),
   getWeek(_o, weekStart) {
@@ -129,7 +130,7 @@ export const demoApi = {
   notifyTimeOff: () => wait({ sent: 1 }),
   deleteTimeOff: tid => {
     const r = db.timeOff.find(t => t.id === tid)
-    if (r && !isAdmin() && (r.user_id !== db.me || r.status !== 'pending')) return Promise.reject(new Error('Only your manager can cancel this'))
+    if (r && !isAdmin() && (r.user_id !== db.me || r.status !== 'pending')) return Promise.reject(new Error(t('error.onlyManagerCancel')))
     db.timeOff = db.timeOff.filter(t => t.id !== tid); return wait()
   },
   shiftsBetween: (_o, from, to) => wait(db.shifts.filter(s => s.date >= from && s.date <= to)),

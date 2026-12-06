@@ -175,3 +175,17 @@ describe('behaviour', () => {
     expect(Date.now() - t).toBeLessThan(3000)
   })
 })
+
+describe('unfilled slots carry a breakdown the UI can translate', () => {
+  it('breakdown counts match the candidates and blocked people are named', () => {
+    const r = generate({ ...juiceBarGenerate, members: juiceBarGenerate.members.slice(0, 2) })
+    expect(r.unfilled.length).toBeGreaterThan(0)
+    for (const u of r.unfilled) {
+      const ruledOut = Object.values(u.breakdown.counts).reduce((a, b) => a + (b || 0), 0)
+      expect(ruledOut + u.candidates.filter(c => !['unavailable', 'time_off', 'missing_role'].includes(c.code)).length).toBe(u.candidates.length)
+      expect(u.breakdown.blocked.length).toBeLessThanOrEqual(3)
+      for (const b of u.breakdown.blocked) expect(b.name).not.toBe('')
+      expect(u.breakdown.limits).toHaveProperty('minRestHours')
+    }
+  })
+})

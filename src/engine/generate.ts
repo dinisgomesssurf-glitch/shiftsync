@@ -28,7 +28,7 @@ import type {
 } from './types'
 import { validateSchedule } from './validate'
 
-export const ENGINE_VERSION = '2.1.0'
+export const ENGINE_VERSION = '2.1.1'
 
 export const PRESETS: Record<string, Weights> = {
   balanced: { coverage: 10, fairness: 4, preference: 2, pattern: 1, cost: 3 },
@@ -361,7 +361,7 @@ export function generate(input: GenerateInput): GenerateResult {
   const pinned = new Set<number>()
 
   // ── 1. Required on shift ──
-  const extraViolations: string[] = []
+  const extraViolations: { message: string; params: Record<string, string | number>; memberId: string }[] = []
   for (const rule of rules) {
     if (rule.type !== 'required_on_shift') continue
     for (let d = 0; d < days; d++) {
@@ -373,7 +373,10 @@ export function generate(input: GenerateInput): GenerateResult {
         .filter(i => !rota.assign[i] && overlaps(ivs[i], need) && feasible(rota, i, rule.memberId))
         .sort((a, b) => (Math.min(ivs[b].e, need.e) - Math.max(ivs[b].s, need.s)) - (Math.min(ivs[a].e, need.e) - Math.max(ivs[a].s, need.s)))
       if (cands.length) { rota.set(cands[0], rule.memberId); pinned.add(cands[0]) }
-      else extraViolations.push(`${memberById.get(rule.memberId)?.name || rule.memberId} couldn't be placed on ${date} ${rule.start}–${rule.end}.`)
+      else {
+        const who = memberById.get(rule.memberId)?.name || rule.memberId
+        extraViolations.push({ memberId: rule.memberId, params: { name: who, date, start: rule.start, end: rule.end }, message: `${who} couldn't be placed on ${date} ${rule.start}–${rule.end}.` })
+      }
     }
   }
 
@@ -522,8 +525,15 @@ export function generate(input: GenerateInput): GenerateResult {
     const parts = [...counts].filter(([c]) => ['unavailable', 'time_off', 'missing_role'].includes(c))
       .map(([c, n]) => `${n} ${c === 'unavailable' ? 'unavailable' : c === 'time_off' ? 'on time off' : 'without the role'}`)
     const label = `${s.label ? s.label + ' ' : ''}${s.date} ${s.start}–${s.end}`
+    const nameOf = new Map(members.map(m => [m.id, m.name]))
     unfilled.push({
       slot: s, candidates,
+      breakdown: {
+        counts: Object.fromEntries([...counts].filter(([c]) => ['unavailable', 'time_off', 'missing_role'].includes(c))),
+        blocked: candidates.filter(c => !['unavailable', 'time_off', 'missing_role'].includes(c.code)).slice(0, 3)
+          .map(c => ({ name: nameOf.get(c.memberId) || c.memberId, code: c.code })),
+        limits: { minRestHours: pack.minRestHours ?? null, maxDailyHours: pack.maxDailyHours ?? null, maxWeeklyHours: pack.maxWeeklyHours ?? null, weeklyRestHours: pack.weeklyRestHours ?? null },
+      },
       summary: `${label}${s.mandatory ? '' : ' (optional)'}: ${[...parts, ...blocked].join('; ') || 'nobody on the team'}.`,
     })
   })
@@ -541,7 +551,7 @@ export function generate(input: GenerateInput): GenerateResult {
 
   const violations = [
     ...finalCheck.violations,
-    ...extraViolations.map(message => ({ code: 'required_on_shift' as const, shiftIds: [], message })),
+    ...extraViolations.map(x => ({ code: 'required_on_shift' as const, shiftIds: [], ...x })),
   ]
   return {
     engineVersion: ENGINE_VERSION, seed, shifts: finalShifts, unfilled, violations,

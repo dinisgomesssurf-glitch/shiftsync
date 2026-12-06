@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
-import { addDaysISO, DAYS_LONG, fmtWeekRange, hhmm, parseISO, weekLabel, weekStartOf } from '../lib/dates'
+import { addDaysISO, dayLong, fmtDayMonth, fmtWeekRange, hhmm, weekLabel, weekStartOf } from '../lib/dates'
+import { t } from '../i18n'
 import { Button, LoadError, Segmented, Select, Spinner } from '../ui/kit'
 
 const ANY = { on: true, any: true, start: '09:00', end: '17:00' }
@@ -19,10 +20,10 @@ export default function MyAvailability() {
   return (
     <div className="page page-narrow">
       <div className="page-head">
-        <div><h1>When can you work?</h1><p>Your schedule is built from this. The more often you&rsquo;re free, the more hours you can get.</p></div>
+        <div><h1>{t('avail.title')}</h1><p>{t('avail.lead')}</p></div>
       </div>
       <div className="stack-lg">
-        <Segmented label="Which availability" value={tab} onChange={setTab} options={[['usual', 'My usual week'], ['week', 'One week is different']]} />
+        <Segmented label={t('avail.which')} value={tab} onChange={setTab} options={[['usual', t('avail.usual')], ['week', t('avail.oneWeek')]]} />
         {tab === 'usual'
           ? <UsualWeek key={JSON.stringify(mine)} orgId={org.id} userId={profile.id} rows={mine} />
           : <OneWeek orgId={org.id} userId={profile.id} usual={mine} />}
@@ -37,16 +38,16 @@ function DayRows({ days, onChange, dates }) {
     <div className="card card-flush list">
       {days.map((d, i) => (
         <div key={i} className="avail-row">
-          <div><b>{DAYS_LONG[i]}</b>{dates && <div className="small muted">{parseISO(dates[i]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>}</div>
+          <div><b>{dayLong(i)}</b>{dates && <div className="small muted">{fmtDayMonth(dates[i])}</div>}</div>
           <div>
-            <Segmented label={DAYS_LONG[i]} value={!d.on ? 'off' : d.any ? 'any' : 'set'}
+            <Segmented label={dayLong(i)} value={!d.on ? 'off' : d.any ? 'any' : 'set'}
               onChange={v => set(i, v === 'off' ? { on: false } : { on: true, any: v === 'any' })}
-              options={[['off', 'Can’t work'], ['any', 'Any time'], ['set', 'Between…']]} />
+              options={[['off', t('avail.cantWork')], ['any', t('avail.any')], ['set', t('avail.between')]]} />
             {d.on && !d.any && (
               <div className="times">
-                <input className="input" type="time" step="900" aria-label={`${DAYS_LONG[i]} from`} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
-                <span className="muted">and</span>
-                <input className="input" type="time" step="900" aria-label={`${DAYS_LONG[i]} until`} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
+                <input className="input" type="time" step="900" aria-label={t('avail.from', { day: dayLong(i) })} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
+                <span className="muted">{t('avail.and')}</span>
+                <input className="input" type="time" step="900" aria-label={t('avail.until', { day: dayLong(i) })} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
               </div>
             )}
           </div>
@@ -61,13 +62,13 @@ function UsualWeek({ orgId, userId, rows }) {
   const initial = useMemo(() => (rows.length ? [0, 1, 2, 3, 4, 5, 6].map(i => fromRow(rows.find(r => r.weekday === i))) : Array.from({ length: 7 }, () => ({ ...ANY }))), [rows])
   const [days, setDays] = useState(initial)
   const dirty = !rows.length || JSON.stringify(days) !== JSON.stringify(initial)
-  const save = () => act(() => api.saveUsualWeek(orgId, userId, days.flatMap((d, i) => (d.on ? [{ weekday: i, ...toTimes(d) }] : []))), { done: 'Usual week saved', refresh: ['org'] })
+  const save = () => act(() => api.saveUsualWeek(orgId, userId, days.flatMap((d, i) => (d.on ? [{ weekday: i, ...toTimes(d) }] : []))), { done: t('avail.usualSaved'), refresh: ['org'] })
   return (
     <div className="stack">
-      {!rows.length && <div className="note note-warn">You haven&rsquo;t set this yet. Mark the days you can&rsquo;t work, then save.</div>}
-      <p className="muted">Set this once. It repeats every week until you change it.</p>
+      {!rows.length && <div className="note note-warn">{t('avail.notSet')}</div>}
+      <p className="muted">{t('avail.setOnce')}</p>
       <DayRows days={days} onChange={setDays} />
-      <div><Button variant="primary" size="lg" onClick={save} disabled={!dirty}>{dirty ? 'Save my usual week' : 'Saved'}</Button></div>
+      <div><Button variant="primary" size="lg" onClick={save} disabled={!dirty}>{dirty ? t('avail.saveUsual') : t('common.saved')}</Button></div>
     </div>
   )
 }
@@ -79,8 +80,8 @@ function OneWeek({ orgId, userId, usual }) {
   if (q.error) return <LoadError error={q.error} retry={q.refetch} />
   return (
     <div className="stack">
-      <Select label="Which week?" value={weekStart} onChange={e => setWeekStart(e.target.value)}>
-        {weeks.map(w => <option key={w} value={w}>{fmtWeekRange(w)}{weekLabel(w) ? ` (${weekLabel(w).toLowerCase()})` : ''}</option>)}
+      <Select label={t('avail.whichWeek')} value={weekStart} onChange={e => setWeekStart(e.target.value)}>
+        {weeks.map(w => <option key={w} value={w}>{fmtWeekRange(w)}{weekLabel(w) ? ` (${weekLabel(w).toLocaleLowerCase()})` : ''}</option>)}
       </Select>
       {!q.data ? <Spinner /> : <OneWeekEditor key={weekStart + JSON.stringify(q.data.weekRows.filter(r => r.user_id === userId))} orgId={orgId} userId={userId} weekStart={weekStart} usual={usual} rows={q.data.weekRows.filter(r => r.user_id === userId)} />}
     </div>
@@ -97,14 +98,14 @@ function OneWeekEditor({ orgId, userId, weekStart, usual, rows }) {
   const [days, setDays] = useState(initial)
   const dirty = JSON.stringify(days) !== JSON.stringify(initial)
   const dates = [0, 1, 2, 3, 4, 5, 6].map(i => addDaysISO(weekStart, i))
-  const save = () => act(() => api.saveWeekAvailability(orgId, userId, weekStart, days.map((d, i) => ({ day_index: i, is_available: d.on, ...(d.on ? toTimes(d) : { start_time: '00:00', end_time: '00:00' }) }))), { done: 'Saved for this week', refresh: ['week'] })
+  const save = () => act(() => api.saveWeekAvailability(orgId, userId, weekStart, days.map((d, i) => ({ day_index: i, is_available: d.on, ...(d.on ? toTimes(d) : { start_time: '00:00', end_time: '00:00' }) }))), { done: t('avail.weekSaved'), refresh: ['week'] })
   return (
     <div className="stack">
       {changed
-        ? <div className="note spread"><span>This week differs from your usual week.</span><Button size="sm" onClick={() => act(() => api.saveWeekAvailability(orgId, userId, weekStart, null), { done: 'Back to your usual week', refresh: ['week'] })}>Use my usual week</Button></div>
-        : <p className="muted">This week follows your usual week. Change the days that are different, then save.</p>}
+        ? <div className="note spread"><span>{t('avail.differs')}</span><Button size="sm" onClick={() => act(() => api.saveWeekAvailability(orgId, userId, weekStart, null), { done: t('avail.backToUsual'), refresh: ['week'] })}>{t('avail.useUsual')}</Button></div>
+        : <p className="muted">{t('avail.follows')}</p>}
       <DayRows days={days} onChange={setDays} dates={dates} />
-      <div><Button variant="primary" size="lg" onClick={save} disabled={!dirty}>Save this week</Button></div>
+      <div><Button variant="primary" size="lg" onClick={save} disabled={!dirty}>{t('avail.saveWeek')}</Button></div>
     </div>
   )
 }
