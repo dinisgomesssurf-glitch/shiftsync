@@ -3,6 +3,19 @@
 -- failed when one of those was worked by a person who has since left. Now such a
 -- row is accepted if that person already has a shift in this schedule on that date.
 -- Everything else is unchanged.
+--
+-- 20261227210000_launch_hardening has a newer save_schedule that includes this rule and
+-- also keeps the shifts on record for deleted accounts (shifts.person_name). If that one
+-- was applied first, this file changes nothing: putting this version back would delete
+-- those shifts.
+do $guard$
+begin
+if exists (select 1 from information_schema.columns
+            where table_schema = 'public' and table_name = 'shifts' and column_name = 'person_name') then
+  raise notice 'save_schedule is already newer than this migration; left as it is';
+  return;
+end if;
+execute $sql$
 create or replace function public.save_schedule(p_schedule_id bigint, p_shifts jsonb, p_expected_version integer default null)
 returns integer language plpgsql security definer set search_path = public as $$
 declare s public.schedules; bad int;
@@ -38,4 +51,6 @@ begin
    where id = p_schedule_id
   returning version into s.version;
   return s.version;
-end $$;
+end $$
+$sql$;
+end $guard$;
