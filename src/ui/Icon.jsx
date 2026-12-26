@@ -19,6 +19,8 @@ const P = {
   trash: <><path d="M4 6h12M8 6V4h4v2M6 6l.7 10.5h6.6L14 6"/></>,
   globe: <><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2 2 3 4.4 3 7.2s-1 5.2-3 7.2c-2-2-3-4.4-3-7.2s1-5.2 3-7.2z"/></>,
   away: <><path d="M3 16.5h14"/><path d="M6 16.5c0-4 1.8-7.5 4-7.5s4 3.5 4 7.5"/><circle cx="10" cy="5" r="2"/></>,
+  phone: <><rect x="5.5" y="2.5" width="9" height="15" rx="2.2"/><path d="M9 15h2"/></>,
+  share: <><path d="M10 2.8v9.4M6.8 5.8 10 2.6l3.2 3.2"/><path d="M7 8.6H5.6A1.6 1.6 0 0 0 4 10.2v5.6a1.6 1.6 0 0 0 1.6 1.6h8.8a1.6 1.6 0 0 0 1.6-1.6v-5.6a1.6 1.6 0 0 0-1.6-1.6H13"/></>,
   alert: <><path d="M10 3 2.5 16.5h15z"/><path d="M10 8.5v3.5M10 14.3v.2"/></>,
 }
 export default function Icon({ name, size = 20 }) {

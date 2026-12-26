@@ -37,6 +37,7 @@ npm run build       # production build into dist/
 | --- | --- |
 | `src/engine/` | The scheduling engine (TypeScript, no React, no Supabase). `generate.ts` builds a rota, `validate.ts` independently re-checks every hard rule, `rulePacks.ts` holds labour law per jurisdiction, `fixtures/` are real and synthetic test teams. |
 | `src/lib/engineAdapter.js` | Converts database rows ↔ engine input/output. Also `effectiveAvailability`, `openSlots`, `candidatesFor`, `checkWeek`. |
+| `src/lib/rota.js` | Showing a rota: shift names, hours that need a look (`hoursCheck`), next shift, one day's shifts, what changed since people were told (`shiftChanges`, shared with the edge function). |
 | `src/lib/dates.js` | Date/time helpers. Dates are ISO strings `YYYY-MM-DD`, times `HH:MM`, weeks start Monday. |
 | `src/data/supabaseApi.js` | Every database call. Pages never import `supabase` directly. |
 | `src/data/demoApi.js` | Same interface, in memory, with a sample Montreal juice bar. Used when the URL starts with `/demo`. |
@@ -45,9 +46,10 @@ npm run build       # production build into dist/
 | `src/i18n/` | Translations: `en.js` (source), `fr-CA.js` (with `NEEDS_REVIEW`), `index.jsx` (`t()`, `I18nProvider`, `fmtMoney`), `engineText.js` (engine codes → sentences). |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
-| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/DayView` for phones, `schedule/ChangesBar`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts` (+ `shifts/NextShift`, `shifts/WeekChanges`), `MyAvailability`. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
+| `supabase/functions/notify-schedule-changes/` | Edge function behind "Send update": emails only the people whose shifts changed since they were last told, in the manager's language. `changes.ts` and `email.ts` are plain functions with tests in `src/lib/__tests__`. |
 | `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined, in English or French (`lang` from the app). |
 
 Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
@@ -59,6 +61,10 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 **Availability** for one week, per person: rows in `availability` for that `week_start` win. Otherwise their usual week from `availability_default` applies. Otherwise, if `organizations.assume_available` is true, they count as free any time. A row with `00:00–00:00` means "any time that day".
 
 **Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
+
+**Changes after publishing.** `schedule_sent` holds a copy of a week's shifts as the team was last told about them. A database trigger fills it on publish; `mark_schedule_sent()` ("They already know") and the `notify-schedule-changes` function refresh it. The manager's bar and the email are the difference between that copy and the current shifts, from today on. Staff also see "your shifts changed since you last looked", which compares with what their own device showed last time (`WeekChanges`), so it works without email.
+
+**Phones.** At 640px and narrower the schedule and the staff Team tab show one day at a time (`DayView`), with a Day/Week switch. Anything you add to a cell in `WeekGrid` usually belongs in `DayView` too.
 
 **Roles.** `organization_members.role` is `admin` (shown as "Manager") or `member`. All access control is Row Level Security keyed on `is_org_member(org)` / `is_org_admin(org)`. Pay lives in `member_pay`, readable only by admins and the person themselves.
 

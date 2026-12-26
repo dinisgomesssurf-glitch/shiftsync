@@ -65,22 +65,28 @@ export const supabaseApi = {
     return { org, members, roles, templates: tpl, rules, hours: fullHours, hoursSet: hours.length > 0, timeOff, defaults }
   },
 
-  /** One week: the schedule, its shifts, that week's availability changes and the last generator report. */
+  /**
+   * One week: the schedule, its shifts, that week's availability changes, the last
+   * generator report and (published weeks, managers) the shifts people were last told about.
+   */
   async getWeek(orgId, weekStart) {
     const [schedule, weekRows] = await Promise.all([
       supabase.from('schedules').select('*').eq('organization_id', orgId).eq('kind', 'week').eq('period_start', weekStart).maybeSingle().then(must),
       supabase.from('availability').select('*').eq('organization_id', orgId).eq('week_start', weekStart).then(must),
     ])
-    let shifts = [], report = null
+    let shifts = [], report = null, sent = null
     if (schedule) {
-      const [s, run] = await Promise.all([
+      const [s, run, told] = await Promise.all([
         supabase.from('shifts').select('*').eq('schedule_id', schedule.id).then(must),
         supabase.from('schedule_runs').select('explanations').eq('schedule_id', schedule.id).order('created_at', { ascending: false }).limit(1).maybeSingle()
           .then(r => r.error ? null : r.data), // members can't read runs; that's fine
+        schedule.published
+          ? supabase.from('schedule_sent').select('shifts, sent_at').eq('schedule_id', schedule.id).maybeSingle().then(r => r.error ? null : r.data) // managers only
+          : null,
       ])
-      shifts = s; report = run?.explanations || null
+      shifts = s; report = run?.explanations || null; sent = told
     }
-    return { schedule, shifts, weekRows, report }
+    return { schedule, shifts, weekRows, report, sent }
   },
 
   async historyHours(orgId, weekStart) {
@@ -111,6 +117,15 @@ export const supabaseApi = {
       return error ? null : data
     } catch { return null }
   },
+  /** Emails the people whose shifts changed since they were last told. Returns { sent, failed } or null. */
+  async notifyChanges(scheduleId, lang) {
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-schedule-changes', { body: { schedule_id: scheduleId, lang } })
+      return error ? null : data
+    } catch { return null }
+  },
+  /** The team knows the week as it is now, so there's nothing left to tell. */
+  markWeekSent: async scheduleId => must(await supabase.rpc('mark_schedule_sent', { p_schedule_id: scheduleId })),
 
   // ── Settings ──
   saveHours: async (orgId, hours) => must(await supabase.from('day_settings').upsert(

@@ -5,6 +5,7 @@ import { Avatar, Menu, Segmented } from '../ui/kit'
 import Icon from '../ui/Icon'
 import LanguageSwitch, { languageMenuItem } from '../ui/LanguageSwitch'
 import { t, useI18n } from '../i18n'
+import { useHomeScreen } from './HomeScreenHint'
 
 export function Brand() {
   return (
@@ -22,6 +23,7 @@ export default function Shell() {
   const navigate = useNavigate()
   const { locale, setLocale } = useI18n()
   const orgQ = useOrgData(org.id)
+  const home = useHomeScreen({ off: IS_DEMO })
   // Managers see how many time-off requests wait for an answer.
   const waiting = isManager ? (orgQ.data?.timeOff || []).filter(r => r.status === 'pending' && r.end_date >= todayISO()).length : 0
   const links = isManager
@@ -40,6 +42,7 @@ export default function Shell() {
     isManager && { label: t('nav.myAvailability'), icon: 'clock', onClick: () => navigate('/availability') },
     isManager && 'divider',
     languageMenuItem(locale, setLocale),
+    home.item,
     'divider',
     { label: t('shell.signOut'), onClick: () => api.signOut() },
   ]
@@ -69,7 +72,8 @@ export default function Shell() {
           <Menu align="left" items={orgItems} trigger={orgButton} />
           <Menu items={userItems} trigger={p => <button type="button" className="icon-btn" aria-label={t('shell.account')} {...p}><Avatar name={profile.name} id={profile.id} /></button>} />
         </header>
-        <main className="main"><Outlet /></main>
+        <main className="main">{home.hint}<Outlet /></main>
+        {home.dialog}
       </div>
 
       <nav className="tabbar" aria-label={t('nav.main')}>
