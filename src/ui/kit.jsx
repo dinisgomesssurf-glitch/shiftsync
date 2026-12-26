@@ -1,7 +1,7 @@
 // Shared building blocks. Every screen is made from these, so they all look alike.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
-import { initials, tintFor } from '../lib/dates'
+import { clockTime, initials, quarterHours, tintFor } from '../lib/dates'
 import { t } from '../i18n'
 
 export function Button({ variant, size, block, icon, children, className = '', ...rest }) {
@@ -30,6 +30,21 @@ export function Input({ label, hint, error, narrow, className = '', ...rest }) {
 
 export function Select({ label, hint, children, ...rest }) {
   return <Field label={label} hint={hint}>{id => <select id={id} className="input" {...rest}>{children}</select>}</Field>
+}
+
+/**
+ * Picks a time in quarter hours, always on the 24-hour clock. The browser's own time box
+ * follows the phone's settings and may say "11:00 AM" while the schedule says "11".
+ * after = the start time this one belongs to: later times come first, and times past midnight say so.
+ */
+export function TimeSelect({ value, onChange, after, ...rest }) {
+  const times = quarterHours(after)
+  if (value && !times.includes(value)) times.unshift(value) // typed before, like 8:10
+  return (
+    <select className="input time" value={value} onChange={e => onChange(e.target.value)} {...rest}>
+      {times.map(x => <option key={x} value={x}>{after && x === '00:00' ? t('time.midnight') : after && x < after ? t('time.nextDay', { time: clockTime(x) }) : clockTime(x)}</option>)}
+    </select>
+  )
 }
 
 export function Switch({ checked, onChange, children }) {

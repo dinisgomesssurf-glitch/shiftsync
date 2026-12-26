@@ -42,6 +42,8 @@ export default {
   'week.following': 'Next week',
   'week.today': 'Today',
   'hours.unit': '{n}h',
+  'time.midnight': 'Midnight',
+  'time.nextDay': '{time}, next day',
 
   // ── Language ──
   'lang.label': 'Language',
@@ -454,6 +456,8 @@ export default {
   'avail.from': '{day} from',
   'avail.and': 'and',
   'avail.until': '{day} until',
+  'avail.sameWeekdays': 'Same Monday to Friday',
+  'avail.sameEvery': 'Same every day',
   'avail.usualSaved': 'Usual week saved',
   'avail.notSet': 'You haven’t set this yet. Mark the days you can’t work, then save.',
   'avail.setOnce': 'Set this once. It repeats every week until you change it.',

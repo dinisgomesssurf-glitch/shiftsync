@@ -47,6 +47,8 @@ export default {
   'week.following': 'Semaine suivante',
   'week.today': 'Aujourd’hui',
   'hours.unit': `{n}${NB}h`,
+  'time.midnight': 'Minuit',
+  'time.nextDay': '{time} lendemain',
 
   // ── Language ──
   'lang.label': 'Langue',
@@ -459,6 +461,8 @@ export default {
   'avail.from': '{day}, de',
   'avail.and': 'et',
   'avail.until': '{day}, jusqu’à',
+  'avail.sameWeekdays': 'Même chose du lundi au vendredi',
+  'avail.sameEvery': 'Même chose tous les jours',
   'avail.usualSaved': 'Semaine habituelle enregistrée',
   'avail.notSet': 'Vous n’avez pas encore rempli cette section. Indiquez les jours où vous ne pouvez pas travailler, puis enregistrez.',
   'avail.setOnce': 'À remplir une seule fois. Elle se répète chaque semaine jusqu’à ce que vous la changiez.',
@@ -578,6 +582,7 @@ export const NEEDS_REVIEW = {
   'sched.minStaff': 'Long label; check the settings layout at 390 px.',
   'violation.trial_unsupervised': '"Personne d’expérience" for senior colleague. Alternative: "employé·e expérimenté·e".',
   'avail.cantWork': '"Pas libre" / "En tout temps" / "Entre…" kept short so the three choices fit on one line on a phone. Check they read naturally.',
+  'time.nextDay': '"1 h lendemain" for "1:00, next day", cut short to fit the time box on a phone. Check it is understood.',
   'nav.timeOff': '"Congés" for time off (plural, like a list). Alternatives: "Absences", "Vacances" (too narrow).',
   'timeOff.leadStaff': 'Inclusive "mis·e", same house-style question as seul·e. Also in timeOff.declinedToast and timeOff.cancelBody.',
   'schedule.review': '"Examiner" for Review. Alternative: "Voir", "Répondre".',

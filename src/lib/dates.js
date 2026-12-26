@@ -33,6 +33,17 @@ export function shortTime(time) {
   if (getLocale().startsWith('fr')) return `${Number(h)}h${m === '00' ? '' : m}`
   return m === '00' ? String(Number(h)) : `${Number(h)}:${m}`
 }
+/** A time on its own, for lists: "8:30", "14:00" or "8 h 30", "14 h". */
+export function clockTime(time) {
+  const [h, m] = hhmm(time).split(':')
+  if (getLocale().startsWith('fr')) return `${Number(h)}\u00a0h${m === '00' ? '' : `\u00a0${m}`}`
+  return `${Number(h)}:${m}`
+}
+/** Every quarter of an hour as "HH:MM". With `after`, the list starts just after that time and runs past midnight. */
+export function quarterHours(after) {
+  const all = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`)
+  return after ? [...all.filter(x => x > after), ...all.filter(x => x < after)] : all
+}
 export function timeRange(a, b) { return `${shortTime(a)}–${shortTime(b)}` }
 export function spanMinutes(a, b) { let m = toMins(b) - toMins(a); if (m <= 0) m += 1440; return m }
 /** 12.5 → "12.5h" or "12,5 h". */
