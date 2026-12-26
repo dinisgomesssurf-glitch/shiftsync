@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { api, IS_DEMO, useApp, useOrgData } from '../data/hooks'
+import { api, IS_DEMO, useApp, useOrgData, useSwaps } from '../data/hooks'
 import { todayISO } from '../lib/dates'
+import { countNew, groupSwaps } from '../lib/swaps'
 import { Avatar, Menu, Segmented } from '../ui/kit'
 import Icon from '../ui/Icon'
 import LanguageSwitch, { languageMenuItem } from '../ui/LanguageSwitch'
@@ -24,9 +25,12 @@ export default function Shell() {
   const orgQ = useOrgData(org.id)
   // Managers see how many time-off requests wait for an answer.
   const waiting = isManager ? (orgQ.data?.timeOff || []).filter(r => r.status === 'pending' && r.end_date >= todayISO()).length : 0
+  // Swaps: managers see how many need an answer, staff how many are new to them.
+  const swaps = groupSwaps(useSwaps(org.id, profile.id).data, profile.id, isManager)
+  const swapCount = isManager ? swaps.waiting.length : countNew(profile.id, swaps.offers)
   const links = isManager
-    ? [['/schedule', 'calendar', t('nav.schedule')], ['/team', 'team', t('nav.team')], ['/time-off', 'away', t('nav.timeOff'), waiting], ['/settings', 'settings', t('nav.settings')]]
-    : [['/shifts', 'shifts', t('nav.myShifts')], ['/availability', 'clock', t('nav.availability')], ['/time-off', 'away', t('nav.timeOff')]]
+    ? [['/schedule', 'calendar', t('nav.schedule')], ['/team', 'team', t('nav.team')], ['/swaps', 'swap', t('nav.swaps'), swapCount], ['/time-off', 'away', t('nav.timeOff'), waiting], ['/settings', 'settings', t('nav.settings')]]
+    : [['/shifts', 'shifts', t('nav.myShifts')], ['/swaps', 'swap', t('nav.swaps'), swapCount], ['/availability', 'clock', t('nav.availability')], ['/time-off', 'away', t('nav.timeOff')]]
   const badge = n => (n ? <span className="nav-badge" aria-label={t('nav.waiting', { count: n })}>{n}</span> : null)
 
   const orgItems = [

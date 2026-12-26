@@ -47,6 +47,11 @@ export function useShiftsBetween(orgId, from, to, enabled = true) {
   return useQuery({ queryKey: ['shiftsBetween', orgId, from, to], queryFn: () => api.shiftsBetween(orgId, from, to), enabled: enabled && !!orgId && !!from && !!to })
 }
 
+/** Shift offers this person may see, from two weeks ago onwards. */
+export function useSwaps(orgId, userId) {
+  return useQuery({ queryKey: ['swaps', orgId, userId], queryFn: () => api.getSwaps(orgId), enabled: !!orgId && !!userId })
+}
+
 /**
  * Runs a change, shows what happened, refreshes what's on screen.
  * const act = useAct(); await act(() => api.addRole(...), { done: 'Role added', refresh: ['org'] })
@@ -57,7 +62,9 @@ export function useAct() {
   return useCallback(async (fn, { done, refresh = ['org', 'week'] } = {}) => {
     try {
       const result = await fn()
-      await Promise.all(refresh.map(key => qc.invalidateQueries({ queryKey: [key] })))
+      // A changed or published week can make a swap possible or impossible.
+      const keys = refresh.includes('week') ? [...new Set([...refresh, 'swaps'])] : refresh
+      await Promise.all(keys.map(key => qc.invalidateQueries({ queryKey: [key] })))
       if (done) toast(done)
       return result ?? true
     } catch (e) {

@@ -43,14 +43,16 @@ npm run build       # production build into dist/
 | `src/data/hooks.js` | `useSession`, `useOrgData`, `useWeek`, `useAct` (run a change → toast → refresh queries). `api` is either the Supabase or demo API. |
 | `src/ui/` | Design system components (`kit.jsx`: Button, Input, Select, Switch, Dialog, Confirm, Menu…), `Icon`, `Toast`. |
 | `src/i18n/` | Translations: `en.js` (source), `fr-CA.js` (with `NEEDS_REVIEW`), `index.jsx` (`t()`, `I18nProvider`, `fmtMoney`), `engineText.js` (engine codes → sentences). |
+| `src/lib/swaps.js` | Shift swap helpers: who can take a shift, what a swap does to the week. The screen is `src/pages/Swaps.jsx`; the demo's version is `src/data/demoSwaps.js`. |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
-| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Swaps`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
 | `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined, in English or French (`lang` from the app). |
+| `supabase/functions/notify-swap/` | Edge function that emails people at each step of a shift swap. Works out who to email from the database, not from the caller. |
 
-Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
+Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability`, `/time-off` and `/swaps` (managers approve in the last two, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
 ## How the important pieces work
 
@@ -59,6 +61,8 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 **Availability** for one week, per person: rows in `availability` for that `week_start` win. Otherwise their usual week from `availability_default` applies. Otherwise, if `organizations.assume_available` is true, they count as free any time. A row with `00:00–00:00` means "any time that day".
 
 **Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
+
+**Shift swaps.** Staff never write to `shifts`. An offer goes `open` → `taken` → `approved` or `declined` through database functions, and only `decide_shift_swap` (managers) moves the shift. An offer points at a shift by person, date, times and week, not by id, because `save_schedule` gives every shift a new id.
 
 **Roles.** `organization_members.role` is `admin` (shown as "Manager") or `member`. All access control is Row Level Security keyed on `is_org_member(org)` / `is_org_admin(org)`. Pay lives in `member_pay`, readable only by admins and the person themselves.
 
@@ -96,7 +100,7 @@ The `/ship` command walks through this.
 
 ## Known gaps (see docs/PRODUCT.md for the full roadmap)
 
-- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
+- Not built yet: event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
 - The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
 - `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
 - No baseline migration for the May 2026 schema (see Database).
