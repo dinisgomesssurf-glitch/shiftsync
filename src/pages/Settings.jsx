@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, IS_DEMO, useAct, useApp, useOrgData } from '../data/hooks'
 import { RULE_PACKS } from '../lib/engineAdapter'
 import { dayShort, daysShort, daypart, hhmm, timeRange } from '../lib/dates'
+import { timezoneFor } from '../lib/places'
 import { t } from '../i18n'
 import { Button, Confirm, DayPicker, Dialog, Input, LoadError, More, Select, Spinner, Switch } from '../ui/kit'
 import HoursEditor from '../ui/HoursEditor'
@@ -160,7 +161,7 @@ function BusinessSection({ data }) {
           <p className="small" style={{ marginTop: 6 }}>{t('business.agreement')}</p>
         </div></div>
       )}
-      {dirty && <div><Button variant="primary" disabled={!f.name.trim()} onClick={async () => { if (await act(() => api.updateOrg(data.org.id, { ...f, name: f.name.trim() }), { done: t('business.saved'), refresh: ['org'] })) qc.invalidateQueries({ queryKey: ['orgs'] }) }}>{t('business.save')}</Button></div>}
+      {dirty && <div><Button variant="primary" disabled={!f.name.trim()} onClick={async () => { if (await act(() => api.updateOrg(data.org.id, { ...f, name: f.name.trim(), ...(f.jurisdiction !== data.org.jurisdiction ? { timezone: timezoneFor(f.jurisdiction) } : {}) }), { done: t('business.saved'), refresh: ['org'] })) qc.invalidateQueries({ queryKey: ['orgs'] }) }}>{t('business.save')}</Button></div>}
     </section>
   )
 }

@@ -444,6 +444,24 @@ export default {
   'my.break': '{minutes} min break',
   'my.with': 'with {names}',
 
+  // ── Calendar link ──
+  'calendar.open': 'Add to my calendar',
+  'calendar.title': 'Shifts in your calendar',
+  'calendar.lead': 'Your published shifts show up next to everything else, and changes follow by themselves.',
+  'calendar.apple': 'Apple Calendar',
+  'calendar.appleHint': 'On an iPhone, iPad or Mac.',
+  'calendar.google': 'Google Calendar',
+  'calendar.googleHint': 'Do this once on a computer. After that your phone shows it too.',
+  'calendar.copy': 'Copy the link',
+  'calendar.copyHint': 'For Outlook and others. Look for “subscribe” or “add from the web” there.',
+  'calendar.delay': 'It can take a while before a change shows up in your calendar. ShiftSync always has the latest.',
+  'calendar.private': 'Anyone with this link can see your shifts, so keep it to yourself.',
+  'calendar.renew': 'Make a new link',
+  'calendar.renewTitle': 'Make a new link?',
+  'calendar.renewLead': 'The old link stops working, so calendars that use it no longer get your shifts. You’ll need to add the new one.',
+  'calendar.renewed': 'New link ready. Add it to your calendar again.',
+  'calendar.demo': 'This is a demo, so there’s no real link to add.',
+
   // ── My availability ──
   'avail.title': 'When can you work?',
   'avail.lead': 'Your schedule is built from this. The more often you’re free, the more hours you can get.',

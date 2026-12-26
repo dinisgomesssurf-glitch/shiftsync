@@ -88,6 +88,7 @@ export const demoApi = {
 
   listOrgs: uid => wait([{ id: ORG, name: db.org.name, join_code: db.org.join_code, role: db.members.find(m => m.id === uid)?.role || 'member' }]),
   createOrg: async () => { throw new Error(t('error.demoCreate')) },
+  calendarLink: async () => null, // there is nothing real to link to
   joinOrg: async () => { throw new Error(t('error.demoJoin')) },
   updateOrg: (_id, patch) => { Object.assign(db.org, patch); return wait(db.org) },
   deleteOrg: async () => { throw new Error(t('error.demoOff')) },

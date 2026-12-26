@@ -320,6 +320,9 @@ button.chip:hover { filter: brightness(.96); }
 .day-card.rest { color: var(--ink-3); }
 .avail-row { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: start; padding: 14px 18px; }
 .avail-row .times { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.cal-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.cal-choice .btn { min-width: 210px; text-decoration: none; }
+.cal-open { margin-top: 14px; }
 .same-as { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 /* ── Time off ── */

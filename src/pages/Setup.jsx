@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { api, useApp, useAct, useOrgData } from '../data/hooks'
 import { RULE_PACKS } from '../lib/engineAdapter'
 import { toMins } from '../lib/dates'
+import { CURRENCY, timezoneFor } from '../lib/places'
 import { Button, IconButton, Select, Spinner } from '../ui/kit'
 import HoursEditor, { isClosed } from '../ui/HoursEditor'
 import InviteCode from '../ui/InviteCode'
 import { Brand } from '../app/Shell'
 import { t } from '../i18n'
 
-const CURRENCY = { PT: 'EUR', ES: 'EUR', FR: 'EUR', DE: 'EUR', 'CA-QC': 'CAD', 'CA-ON': 'CAD', 'CA-BC': 'CAD' }
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const round15 = m => Math.round(m / 15) * 15
 
@@ -46,7 +46,7 @@ export default function Setup() {
     let ok = true
     if (step === 0) {
       ok = await act(async () => {
-        await api.updateOrg(org.id, { jurisdiction, currency: CURRENCY[jurisdiction] || 'EUR' })
+        await api.updateOrg(org.id, { jurisdiction, currency: CURRENCY[jurisdiction] || 'EUR', timezone: timezoneFor(jurisdiction) })
         await api.saveHours(org.id, h.map(x => ({ open_time: x.open_time, close_time: x.close_time })))
       }, { refresh: ['org'] })
     }

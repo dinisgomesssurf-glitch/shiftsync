@@ -449,6 +449,24 @@ export default {
   'my.break': 'Pause de {minutes} min',
   'my.with': 'avec {names}',
 
+  // ── Lien de calendrier ──
+  'calendar.open': 'Ajouter à mon calendrier',
+  'calendar.title': 'Vos quarts dans votre calendrier',
+  'calendar.lead': 'Vos quarts publiés apparaissent avec le reste, et les changements suivent tout seuls.',
+  'calendar.apple': 'Calendrier Apple',
+  'calendar.appleHint': 'Sur un iPhone, un iPad ou un Mac.',
+  'calendar.google': 'Google Agenda',
+  'calendar.googleHint': 'À faire une seule fois sur un ordinateur. Votre téléphone l’affichera ensuite aussi.',
+  'calendar.copy': 'Copier le lien',
+  'calendar.copyHint': 'Pour Outlook et les autres. Cherchez-y «\xa0s’abonner\xa0» ou «\xa0ajouter à partir du web\xa0».',
+  'calendar.delay': 'Un changement peut prendre un certain temps à apparaître dans votre calendrier. ShiftSync est toujours à jour.',
+  'calendar.private': 'Toute personne qui a ce lien peut voir vos quarts\xa0: gardez-le pour vous.',
+  'calendar.renew': 'Créer un nouveau lien',
+  'calendar.renewTitle': 'Créer un nouveau lien\xa0?',
+  'calendar.renewLead': 'L’ancien lien ne fonctionnera plus\xa0: les calendriers qui l’utilisent ne recevront plus vos quarts. Vous devrez ajouter le nouveau.',
+  'calendar.renewed': 'Nouveau lien prêt. Ajoutez-le de nouveau à votre calendrier.',
+  'calendar.demo': 'Ceci est une démo\xa0: il n’y a pas de vrai lien à ajouter.',
+
   // ── My availability ──
   'avail.title': 'Quand pouvez-vous travailler?',
   'avail.lead': 'Votre horaire est créé à partir de ces informations. Plus vous êtes libre souvent, plus vous pouvez obtenir d’heures.',
@@ -573,6 +591,7 @@ export const NEEDS_REVIEW = {
   'shell.yourBusinesses': '"Commerce" for business. Alternatives: "Entreprise", "Établissement".',
   'setup.location': '"Région" for the place that sets the labour rules. Alternative: "Province ou pays".',
   'invite.codeLabel': '"Code d’invitation" for join code. Alternative: "Code d’équipe".',
+  'calendar.google': '"Google Agenda" is the product name in French; in Quebec it may show as "Google Calendar".',
   'hours.unit': 'Hours shown as "12,5 h". Shift chips show times as "8h30–14h" to stay short; OQLF style is "8 h 30". Check what reads best on a phone.',
   'login.welcomeBack': '"Bon retour" is a literal calque of "Welcome back". Alternative: "Content de vous revoir" or just "Connexion".',
   'login.art': 'Marketing line, translated freely. Worth a rewrite by a native speaker.',

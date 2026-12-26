@@ -33,6 +33,8 @@ export const supabaseApi = {
     return rows.filter(r => r.organizations).map(r => ({ ...r.organizations, role: r.role }))
   },
   createOrg: async name => must(await supabase.rpc('create_organization', { org_name: name })),
+  /** The token in my calendar link (made the first time). reset: replace it, so the old link stops working. */
+  calendarLink: async (reset = false) => must(await supabase.rpc('calendar_link', { p_reset: reset })),
   joinOrg: async code => must(await supabase.rpc('join_organization_by_code', { code })),
   updateOrg: async (id, patch) => must(await supabase.from('organizations').update(patch).eq('id', id).select().single()),
   deleteOrg: async id => must(await supabase.from('organizations').delete().eq('id', id)),
