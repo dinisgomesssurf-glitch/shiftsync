@@ -37,6 +37,8 @@ npm run build       # production build into dist/
 | --- | --- |
 | `src/engine/` | The scheduling engine (TypeScript, no React, no Supabase). `generate.ts` builds a rota, `validate.ts` independently re-checks every hard rule, `rulePacks.ts` holds labour law per jurisdiction, `fixtures/` are real and synthetic test teams. |
 | `src/lib/engineAdapter.js` | Converts database rows ↔ engine input/output. Also `effectiveAvailability`, `openSlots`, `candidatesFor`, `checkWeek`. |
+| `src/lib/rotaSheet.js`, `src/lib/ics.js`, `src/lib/places.js` | The printed/shared week (drawn as SVG), the calendar file, and currency + time zone per location. |
+| `api/calendar.js` | The only server code on Vercel: `/calendar/<token>.ics`, read by people's calendar apps. Imports `src/lib/ics.js`, so keep that file free of browser and i18n imports. |
 | `src/lib/dates.js` | Date/time helpers. Dates are ISO strings `YYYY-MM-DD`, times `HH:MM`, weeks start Monday. |
 | `src/data/supabaseApi.js` | Every database call. Pages never import `supabase` directly. |
 | `src/data/demoApi.js` | Same interface, in memory, with a sample Montreal juice bar. Used when the URL starts with `/demo`. |
@@ -58,7 +60,11 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 
 **Availability** for one week, per person: rows in `availability` for that `week_start` win. Otherwise their usual week from `availability_default` applies. Otherwise, if `organizations.assume_available` is true, they count as free any time. A row with `00:00–00:00` means "any time that day".
 
-**Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
+**Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Anything that replaces a week (build, copy last week, clear) goes through `replaceWeek()` in `Schedule.jsx`, which gives it an Undo; shifts that already started are never touched by a build. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
+
+**Time off** is whole days, or part of one day when `start_time`/`end_time` are set. `timeOffOn()` answers for whole days only; use `partDaysOff()` for the hours. The engine blocks a shift only if it touches those hours.
+
+**Calendar link.** `calendar_link()` gives the signed-in person a token; `calendar_feed(token)` returns only their own published shifts and is callable without signing in on purpose. On an error `api/calendar.js` must answer with an error status, never an empty calendar, or people's shifts vanish from their phones. Times are converted with `organizations.timezone`, which Setup and Settings fill in from the location.
 
 **Roles.** `organization_members.role` is `admin` (shown as "Manager") or `member`. All access control is Row Level Security keyed on `is_org_member(org)` / `is_org_admin(org)`. Pay lives in `member_pay`, readable only by admins and the person themselves.
 
@@ -80,7 +86,7 @@ Supabase project `goubymjacnemggyhmonu` (name `shiftsync`, region eu-west-2, fre
 - **It hibernates when idle.** If SQL calls time out while the dashboard says healthy, wake it with any REST request, e.g. open `https://goubymjacnemggyhmonu.supabase.co/rest/v1/organizations?select=id&limit=1&apikey=<publishable key>` in a browser, then retry. The `/wake-db` command describes this.
 - Migrations in `supabase/migrations/` start in November 2026. The original May 2026 schema (profiles, organizations, organization_members, join codes, etc.) was applied from the dashboard and exists only in the live database. To rebuild from scratch you'd first need a baseline dump (`supabase db dump --schema public`). Adding that baseline is an open task.
 - Write a new migration as a timestamped file in `supabase/migrations/`, test it locally if possible, then apply it with Dinis's OK (Supabase MCP `apply_migration` or `supabase db push`). Apply migrations **before** merging code that needs them.
-- After any schema change, run Supabase's security advisors. Expected leftovers: `check_username_available`, `is_org_member` and `is_org_admin` are callable by anon on purpose. "Leaked password protection" needs the Pro plan.
+- After any schema change, run Supabase's security advisors. Expected leftovers: `check_username_available`, `is_org_member`, `is_org_admin` and `calendar_feed` are callable by anon on purpose. "Leaked password protection" needs the Pro plan.
 - `SECURITY DEFINER` functions must set `search_path`. Anything using `gen_random_bytes` needs `public, extensions` (this broke business creation once).
 
 ## Shipping
@@ -96,7 +102,7 @@ The `/ship` command walks through this.
 
 ## Known gaps (see docs/PRODUCT.md for the full roadmap)
 
-- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
+- Not built yet: shift swaps and drops, event mode UI (tables exist), availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
 - The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
 - `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
 - No baseline migration for the May 2026 schema (see Database).
