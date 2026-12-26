@@ -149,8 +149,8 @@ export const supabaseApi = {
   // ── Time off ──
   // Staff can only add pending requests for themselves and withdraw them while
   // pending; managers approve, decline or cancel (Row Level Security enforces this).
-  requestTimeOff: async (orgId, userId, { start_date, end_date, reason }) => must(await supabase.from('time_off')
-    .insert({ organization_id: orgId, user_id: userId, start_date, end_date, reason: reason || null, status: 'pending' }).select().single()),
+  requestTimeOff: async (orgId, userId, { start_date, end_date, start_time, end_time, reason }) => must(await supabase.from('time_off')
+    .insert({ organization_id: orgId, user_id: userId, start_date, end_date, ...(start_time ? { start_time, end_time } : {}), reason: reason || null, status: 'pending' }).select().single()),
   decideTimeOff: async (id, status, deciderId) => must(await supabase.from('time_off')
     .update({ status, decided_by: deciderId, decided_at: new Date().toISOString() }).eq('id', id).select().single()),
   /** Emails the person their answer, in lang ('en' | 'fr-CA'). Never throws: the decision is saved either way. */

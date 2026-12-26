@@ -85,7 +85,7 @@ function baseInput({ org, members, templates, weekRows, defaults, timeOff, rules
     availability: windows,
     checkAvailability: true,
     // Time off blocks scheduling unless it was declined: a request still waiting counts too.
-    timeOff: (timeOff || []).filter(t => t.status !== 'rejected').map(t => ({ memberId: t.user_id, startDate: t.start_date, endDate: t.end_date, status: t.status === 'pending' ? 'pending' : 'approved' })),
+    timeOff: (timeOff || []).filter(t => t.status !== 'rejected').map(t => ({ memberId: t.user_id, startDate: t.start_date, endDate: t.end_date, ...(t.start_time ? { start: t.start_time, end: t.end_time } : {}), status: t.status === 'pending' ? 'pending' : 'approved' })),
     openingHours: (hours || []).map((d, i) => ({ weekday: i, open: hhmm(d.open_time), close: hhmm(d.close_time) })).filter(d => d.open !== d.close),
     minStaffWhileOpen: org?.min_staff_while_open || 0,
     rules: toEngineRules(rules),

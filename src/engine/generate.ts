@@ -18,7 +18,7 @@
 
 import { requiredBreakMinutes } from './rulePacks'
 import {
-  DAY_MIN, addDays, daysBetween, isCovered, overlaps, shiftInterval,
+  DAY_MIN, addDays, daysBetween, hoursOff, isCovered, overlaps, shiftInterval,
   shiftSpan, weekdayOf,
 } from './time'
 import type { Interval } from './time'
@@ -28,7 +28,7 @@ import type {
 } from './types'
 import { validateSchedule } from './validate'
 
-export const ENGINE_VERSION = '2.2.0'
+export const ENGINE_VERSION = '2.3.0'
 
 export const PRESETS: Record<string, Weights> = {
   balanced: { coverage: 10, fairness: 4, preference: 2, pattern: 1, cost: 3 },
@@ -181,7 +181,11 @@ export function generate(input: GenerateInput): GenerateResult {
   const checkAvail = input.checkAvailability !== false
   function staticReason(i: number, m: Member): ReasonCode | null {
     const s = slots[i]
-    if ((input.timeOff || []).some(t => t.memberId === m.id && s.date >= t.startDate && s.date <= t.endDate)) return 'time_off'
+    for (const t of input.timeOff || []) {
+      if (t.memberId !== m.id) continue
+      const hours = hoursOff(t, P)
+      if (hours ? overlaps(hours, ivs[i]) : s.date >= t.startDate && s.date <= t.endDate) return 'time_off'
+    }
     if (s.roleId && m.roleIds && !m.roleIds.includes(s.roleId)) return 'missing_role'
     if (checkAvail && !isCovered(ivs[i], availByMember.get(m.id) || [])) return 'unavailable'
     return null

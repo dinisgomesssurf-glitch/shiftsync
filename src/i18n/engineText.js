@@ -8,7 +8,8 @@ const has = (key) => t(key) !== key
 /** One rule problem in a week, e.g. "Maya gets only 9h of rest between…". */
 export function violationText(v) {
   const p = v?.params
-  const key = v?.code === 'time_off' && v?.params?.pending ? 'violation.time_off_pending' : `violation.${v?.code}`
+  let key = `violation.${v?.code}`
+  if (v?.code === 'time_off') key += (p?.start ? '_part' : '') + (p?.pending ? '_pending' : '')
   if (!p || !has(key)) return v?.message || ''
   const minutes = p.minutes ?? p.gapMinutes ?? p.longestRestMinutes
   const limit = p.limit ?? p.required

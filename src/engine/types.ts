@@ -80,6 +80,9 @@ export interface TimeOff {
   memberId: string
   startDate: ISODate
   endDate: ISODate // inclusive
+  /** Only part of a single day: the hours off, "24:00" meaning the end of the day. Without them, whole days. */
+  start?: HHMM
+  end?: HHMM
   /** Both block scheduling. A request still waiting for an answer is 'pending'. Default 'approved'. */
   status?: 'approved' | 'pending'
 }

@@ -2,7 +2,7 @@ import { addDaysISO, dayShort, daypart, parseISO, spanMinutes, timeRange, todayI
 import { t } from '../../i18n'
 import { Avatar } from '../../ui/kit'
 import Icon from '../../ui/Icon'
-import { timeOffOn } from '../../lib/timeOff'
+import { partDaysOff, timeOffOn } from '../../lib/timeOff'
 
 // The rota: people down the side, days across the top.
 // readOnly = the staff view of the team's week.
@@ -61,6 +61,9 @@ export default function WeekGrid({ weekStart, members, shifts, open = [], availa
               return (
                 <div key={`${m.id}-${d}`} className={`g-cell${away === 'approved' ? ' away' : free ? '' : ' off'}${last}`} role="cell" title={title}>
                   {away && <span className={`away-tag${away === 'pending' ? ' pending' : ''}`}>{away === 'approved' ? t('grid.timeOff') : t('grid.askedOff')}</span>}
+                  {partDaysOff(timeOff, m.id, d).map(p => (
+                    <span key={p.id} className={`away-tag${p.status === 'pending' ? ' pending' : ''}`}>{t(p.status === 'pending' ? 'grid.askedOffPart' : 'grid.offPart', { time: timeRange(p.start_time, p.end_time) })}</span>
+                  ))}
                   {mine.map(s => {
                     const Tag = readOnly ? 'div' : 'button'
                     return (

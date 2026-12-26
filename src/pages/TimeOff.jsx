@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, useAct, useApp, useOrgData, useShiftsBetween } from '../data/hooks'
-import { todayISO, weekStartOf } from '../lib/dates'
-import { clashes, dayCount, fmtRange, groupRequests, shiftsDuring } from '../lib/timeOff'
-import { Avatar, Button, Confirm, Dialog, Input, LoadError, Spinner, Tag } from '../ui/kit'
+import { quarterHours, todayISO, weekStartOf } from '../lib/dates'
+import { clashes, dayCount, fmtRange, groupRequests, isPartDay, shiftsDuring } from '../lib/timeOff'
+import { Avatar, Button, Confirm, Dialog, Input, LoadError, Spinner, Switch, Tag, TimeSelect } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import { getLocale, t } from '../i18n'
 
@@ -46,6 +46,7 @@ function StatusTag({ r }) {
 }
 
 function Days({ r }) {
+  if (isPartDay(r)) return null // the hours are already in the date
   return <span className="small muted">{t('timeOff.days', { count: dayCount(r) })}</span>
 }
 
@@ -216,20 +217,25 @@ function AskDialog({ orgId, userId, existing, onClose }) {
   const today = todayISO()
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [part, setPart] = useState(false)
+  const [from, setFrom] = useState('09:00')
+  const [until, setUntil] = useState('13:00')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const to = end || start
+  const oneDay = !!start && to === start
+  const times = part && oneDay ? { start_time: from, end_time: until } : null
   const error = !start ? null
     : start < today ? t('timeOff.errPast')
     : to < start ? t('timeOff.errOrder')
-    : clashes(existing, userId, start, to).length ? t('timeOff.errClash')
+    : clashes(existing, userId, start, to, times && [from, until]).length ? t('timeOff.errClash')
     : null
   const n = start && !error ? dayCount({ start_date: start, end_date: to }) : 0
 
   async function send() {
     if (!start || error) return
     setBusy(true)
-    const ok = await act(() => api.requestTimeOff(orgId, userId, { start_date: start, end_date: to, reason: reason.trim() }), {
+    const ok = await act(() => api.requestTimeOff(orgId, userId, { start_date: start, end_date: to, ...times, reason: reason.trim() }), {
       done: t('timeOff.sent'), refresh: ['org'],
     })
     setBusy(false)
@@ -246,10 +252,23 @@ function AskDialog({ orgId, userId, existing, onClose }) {
           <Input label={t('timeOff.lastDay')} type="date" min={start || today} value={end} hint={start && !end ? t('timeOff.oneDayHint') : undefined}
             onChange={e => setEnd(e.target.value)} />
         </div>
+        {oneDay && (
+          <div className="stack">
+            <Switch checked={part} onChange={setPart}>{t('timeOff.onlyPart')}</Switch>
+            {part && (
+              <div className="row">
+                <span className="muted">{t('timeOff.partFrom')}</span>
+                <TimeSelect aria-label={t('common.from')} value={from} onChange={v => { setFrom(v); if (v >= until) setUntil(quarterHours(v, true).at(3) || '24:00') }} />
+                <span className="muted">{t('timeOff.partTo')}</span>
+                <TimeSelect aria-label={t('common.to')} value={until} after={from} sameDay onChange={setUntil} />
+              </div>
+            )}
+          </div>
+        )}
         <Input label={t('timeOff.reason')} value={reason} maxLength={200} onChange={e => setReason(e.target.value)}
           placeholder={t('timeOff.reasonPlaceholder')} hint={t('timeOff.reasonHint')} />
         {error ? <div className="note note-bad" role="alert">{error}</div>
-          : n > 0 && <p className="small muted">{t('timeOff.asking', { count: n, dates: fmtRange({ start_date: start, end_date: to }) })}</p>}
+          : n > 0 && <p className="small muted">{t(times ? 'timeOff.askingPart' : 'timeOff.asking', { count: n, dates: fmtRange({ start_date: start, end_date: to, ...times }) })}</p>}
       </div>
     </Dialog>
   )

@@ -5,7 +5,7 @@ import { addDaysISO, daysShort, daypart, fmtHours, fmtWeekRange, isISODate, pars
 import { Button, IconButton, LoadError, Segmented, Spinner, Tag } from '../ui/kit'
 import WeekGrid from './schedule/WeekGrid'
 import { t } from '../i18n'
-import { timeOffOn } from '../lib/timeOff'
+import { partDaysOff, timeOffOn } from '../lib/timeOff'
 
 export default function MyShifts() {
   const { org, profile } = useApp()
@@ -59,6 +59,7 @@ export default function MyShifts() {
                   <div className="d"><b>{parseISO(date).getDate()}</b><span>{d}</span></div>
                   <div className="grow stack" style={{ gap: 6 }}>
                     {day.length === 0 && <span>{away === 'approved' ? t('my.timeOff') : t('my.dayOff')}</span>}
+                    {partDaysOff(myTimeOff, profile.id, date).filter(p => p.status === 'approved').map(p => <span key={p.id} className="small">{t('my.timeOffPart', { time: timeRange(p.start_time, p.end_time) })}</span>)}
                     {day.length > 0 && away === 'approved' && <span className="small away-note">{t('my.timeOffShift')}</span>}
                     {day.map(s => {
                       const others = canSeeTeam ? withMe(s) : []

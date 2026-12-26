@@ -48,13 +48,14 @@ db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: a
   ...[0, 2, 6].map(d => ({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: addDaysISO(weekStartOf(), 7), day_index: d, is_available: true, start_time: '11:00', end_time: '18:30' })))
 
 // Some time off to look at: Léo is waiting for an answer, Noah is already approved,
-// and Zoé (the staff view) has asked for a day further out.
+// Emma has an exam on a Friday morning, and Zoé (the staff view) has asked for days further out.
 {
   const next = addDaysISO(weekStartOf(), 7), later = addDaysISO(weekStartOf(), 21)
   const made = addDaysISO(weekStartOf(), -2) + 'T10:00:00Z'
   db.timeOff.push(
     { id: id(), organization_id: ORG, user_id: 'leo', start_date: addDaysISO(next, 2), end_date: addDaysISO(next, 3), reason: 'Family visit', status: 'pending', decided_by: null, decided_at: null, created_at: made },
     { id: id(), organization_id: ORG, user_id: 'noah', start_date: addDaysISO(next, 5), end_date: addDaysISO(next, 5), reason: null, status: 'approved', decided_by: 'maya', decided_at: made, created_at: made },
+    { id: id(), organization_id: ORG, user_id: 'emma', start_date: addDaysISO(next, 4), end_date: addDaysISO(next, 4), start_time: '08:00', end_time: '12:00', reason: 'Exam', status: 'approved', decided_by: 'maya', decided_at: made, created_at: made },
     { id: id(), organization_id: ORG, user_id: 'zoe', start_date: addDaysISO(later, 4), end_date: addDaysISO(later, 6), reason: 'Long weekend away', status: 'pending', decided_by: null, decided_at: null, created_at: made },
   )
 }
@@ -142,7 +143,7 @@ export const demoApi = {
   deleteRule: rid => { db.rules = db.rules.filter(r => r.id !== rid); return wait() },
 
   requestTimeOff: (_o, uid, d) => {
-    const r = { id: id(), organization_id: ORG, user_id: uid, start_date: d.start_date, end_date: d.end_date, reason: d.reason || null, status: 'pending', decided_by: null, decided_at: null, created_at: new Date().toISOString() }
+    const r = { id: id(), organization_id: ORG, user_id: uid, start_date: d.start_date, end_date: d.end_date, start_time: d.start_time || null, end_time: d.end_time || null, reason: d.reason || null, status: 'pending', decided_by: null, decided_at: null, created_at: new Date().toISOString() }
     db.timeOff.push(r); return wait(r)
   },
   decideTimeOff: (tid, status, by) => { const r = db.timeOff.find(t => t.id === tid); Object.assign(r, { status, decided_by: by, decided_at: new Date().toISOString() }); return wait(r) },

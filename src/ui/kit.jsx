@@ -36,13 +36,14 @@ export function Select({ label, hint, children, ...rest }) {
  * Picks a time in quarter hours, always on the 24-hour clock. The browser's own time box
  * follows the phone's settings and may say "11:00 AM" while the schedule says "11".
  * after = the start time this one belongs to: later times come first, and times past midnight say so.
+ * sameDay = stop at midnight instead (value 24:00).
  */
-export function TimeSelect({ value, onChange, after, ...rest }) {
-  const times = quarterHours(after)
+export function TimeSelect({ value, onChange, after, sameDay, ...rest }) {
+  const times = quarterHours(after, sameDay)
   if (value && !times.includes(value)) times.unshift(value) // typed before, like 8:10
   return (
     <select className="input time" value={value} onChange={e => onChange(e.target.value)} {...rest}>
-      {times.map(x => <option key={x} value={x}>{after && x === '00:00' ? t('time.midnight') : after && x < after ? t('time.nextDay', { time: clockTime(x) }) : clockTime(x)}</option>)}
+      {times.map(x => <option key={x} value={x}>{after && (x === '00:00' || x === '24:00') ? t('time.midnight') : after && x < after ? t('time.nextDay', { time: clockTime(x) }) : clockTime(x)}</option>)}
     </select>
   )
 }

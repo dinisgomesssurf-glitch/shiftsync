@@ -39,9 +39,10 @@ export function clockTime(time) {
   if (getLocale().startsWith('fr')) return `${Number(h)}\u00a0h${m === '00' ? '' : `\u00a0${m}`}`
   return `${Number(h)}:${m}`
 }
-/** Every quarter of an hour as "HH:MM". With `after`, the list starts just after that time and runs past midnight. */
-export function quarterHours(after) {
+/** Every quarter of an hour as "HH:MM". With `after`, the list starts just after that time and runs past midnight, or up to 24:00 if `sameDay`. */
+export function quarterHours(after, sameDay) {
   const all = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`)
+  if (sameDay) return [...all.filter(x => x > after), '24:00']
   return after ? [...all.filter(x => x > after), ...all.filter(x => x < after)] : all
 }
 export function timeRange(a, b) { return `${shortTime(a)}–${shortTime(b)}` }

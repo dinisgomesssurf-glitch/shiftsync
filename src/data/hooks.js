@@ -11,6 +11,7 @@ export const api = IS_DEMO ? demoApi : supabaseApi
 
 /** Who is signed in. status: 'loading' | 'out' | 'in' */
 export function useSession() {
+  const qc = useQueryClient()
   const [state, setState] = useState({ status: 'loading', profile: null })
   const load = useCallback(async user => {
     if (!user) return setState({ status: 'out', profile: null })
@@ -22,10 +23,16 @@ export function useSession() {
   }, [])
   useEffect(() => {
     let last
-    const apply = user => { if (user?.id !== last?.id || !user) { last = user; load(user) } }
+    const apply = user => {
+      if (user && user.id === last?.id) return
+      // Someone else on the same device: they must not see what was loaded for the person before.
+      if (last) { qc.clear(); setState({ status: 'loading', profile: null }) }
+      last = user
+      load(user)
+    }
     api.getSession().then(apply)
     return api.onAuthChange(apply)
-  }, [load])
+  }, [load, qc])
   return state
 }
 
