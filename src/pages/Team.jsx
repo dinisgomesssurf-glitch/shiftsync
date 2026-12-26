@@ -5,6 +5,8 @@ import { t } from '../i18n'
 import { Avatar, Button, Confirm, Dialog, Input, LoadError, More, Select, Spinner, Switch, Tag } from '../ui/kit'
 import Icon from '../ui/Icon'
 import InviteCode from '../ui/InviteCode'
+import { ownerId } from '../lib/owner'
+import AccessSection from './team/AccessSection'
 
 const num = v => (v === '' || v == null ? null : Number(v))
 
@@ -41,7 +43,7 @@ export default function Team() {
                 </span>
               </span>
               <span className="row-wrap" style={{ justifyContent: 'flex-end' }}>
-                {m.role === 'admin' && <Tag>{t('role.manager')}</Tag>}
+                {m.role === 'admin' && <Tag>{ownerId(q.data.org, members) === m.id ? t('role.owner') : t('role.manager')}</Tag>}
                 {!hasUsual && <Tag kind="warn">{t('team.noAvailability')}</Tag>}
               </span>
               <Icon name="right" size={16} />
@@ -115,7 +117,7 @@ function PersonDialog({ orgId, person, data, onClose }) {
   return (
     <Dialog title={person.name} subtitle={person.role === 'admin' ? t('role.manager') : t('role.member')} width={520} onClose={onClose}
       footer={<>
-        {person.id !== profile.id && <Button variant="danger" className="left" onClick={() => setConfirm(true)}>{t('person.removeFromTeam')}</Button>}
+        {person.id !== profile.id && person.id !== ownerId(data.org, members) && <Button variant="danger" className="left" onClick={() => setConfirm(true)}>{t('person.removeFromTeam')}</Button>}
         <Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save}>{t('common.saveChanges')}</Button>
       </>}>
       <div className="stack-lg">
@@ -167,6 +169,7 @@ function PersonDialog({ orgId, person, data, onClose }) {
           )}
           <Switch checked={f.senior} onChange={v => setF(p => ({ ...p, senior: v }))}>{t('person.senior')}</Switch>
         </More>
+        <AccessSection data={data} person={person} />
       </div>
       {confirm && <Confirm title={t('person.removeTitle', { name: first })} confirmLabel={t('common.remove')} onClose={() => setConfirm(false)}
         onConfirm={async () => { if (await act(() => api.removeMember(orgId, person.id), { done: t('person.removed', { name: first }), refresh: ['org', 'week'] })) onClose() }}>

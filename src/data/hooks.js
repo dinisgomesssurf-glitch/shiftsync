@@ -4,33 +4,52 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabaseApi } from './supabaseApi'
 import { demoApi } from './demoApi'
 import { useToast } from '../ui/Toast'
-import { t } from '../i18n'
+import { errorText } from '../lib/errors'
 
 export const IS_DEMO = typeof window !== 'undefined' && /^\/demo(\/|$)/.test(window.location.pathname)
 export const api = IS_DEMO ? demoApi : supabaseApi
 
-/** Who is signed in. status: 'loading' | 'out' | 'in' */
+/**
+ * Who is signed in. status: 'loading' | 'waking' | 'error' | 'out' | 'in'
+ * The free database sleeps when nobody uses it and needs up to a minute to wake.
+ * So a failed first call is tried again for a while ('waking'), never shown as "signed out".
+ */
 export function useSession() {
   const [state, setState] = useState({ status: 'loading', profile: null })
-  const load = useCallback(async user => {
-    if (!user) return setState({ status: 'out', profile: null })
-    try {
-      const profile = await api.getProfile(user)
-      if (!profile) { await api.signOut(); return setState({ status: 'out', profile: null }) }
-      setState({ status: 'in', profile })
-    } catch { setState({ status: 'out', profile: null }) }
-  }, [])
+  const [again, setAgain] = useState(0)
   useEffect(() => {
-    let last
+    let last, timer, stopped = false
+    const load = async (user, tries = 0) => {
+      clearTimeout(timer)
+      const current = () => !stopped && user?.id === last?.id
+      if (!user) return setState({ status: 'out', profile: null })
+      try {
+        const profile = await api.getProfile(user)
+        if (!current()) return
+        if (!profile) { await api.signOut(); return setState({ status: 'out', profile: null }) }
+        setState({ status: 'in', profile })
+      } catch {
+        if (!current()) return
+        if (tries >= 10) return setState(s => (s.status === 'in' ? s : { status: 'error', profile: null }))
+        setState(s => (s.status === 'in' && s.profile.id === user.id ? s : { status: 'waking', profile: null }))
+        timer = setTimeout(() => load(user, tries + 1), 5000)
+      }
+    }
     const apply = user => { if (user?.id !== last?.id || !user) { last = user; load(user) } }
     api.getSession().then(apply)
-    return api.onAuthChange(apply)
-  }, [load])
-  return state
+    const off = api.onAuthChange(apply)
+    return () => { stopped = true; clearTimeout(timer); off() }
+  }, [again])
+  /** Reads the profile again: after a new name, or to try again after an error. */
+  const reload = useCallback(() => {
+    setState(s => (s.status === 'in' ? s : { status: 'loading', profile: null }))
+    setAgain(n => n + 1)
+  }, [])
+  return { ...state, reload }
 }
 
 export const AppContext = createContext(null)
-/** { profile, orgs, org (current business incl. role), isManager, setOrgId } */
+/** { profile, reloadProfile, orgs, org (current business incl. role), isManager, setOrgId } */
 export const useApp = () => useContext(AppContext)
 
 export function useOrgs(userId) {
@@ -61,7 +80,7 @@ export function useAct() {
       if (done) toast(done)
       return result ?? true
     } catch (e) {
-      toast(e.message === 'stale_version' ? t('error.stale') : e.message, 'error')
+      toast(errorText(e), 'error')
       return false
     }
   }, [qc, toast])

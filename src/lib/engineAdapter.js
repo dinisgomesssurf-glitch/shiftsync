@@ -141,7 +141,7 @@ export function openSlots(templates, shifts, weekStart) {
     const start = hhmm(t.start_time), end = hhmm(t.end_time)
     let filled = 0
     for (const s of shifts || []) {
-      if (!s.user_id || used.has(s.id)) continue
+      if ((!s.user_id && !s.person_name) || used.has(s.id)) continue // person_name: worked by someone who has left
       if (s.date === date && hhmm(s.start_time) === start && hhmm(s.end_time) === end && (!t.role_id || s.role_id === t.role_id || !s.role_id)) {
         if (filled < t.target_workers) { used.add(s.id); filled++ }
       }

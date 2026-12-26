@@ -5,6 +5,7 @@ import { api, useApp } from '../data/hooks'
 import { Button, Input } from '../ui/kit'
 import { Brand } from '../app/Shell'
 import LanguageSwitch from '../ui/LanguageSwitch'
+import { errorText } from '../lib/errors'
 import { t } from '../i18n'
 
 // First screen after sign-up, and where you add another business later.
@@ -28,14 +29,14 @@ export default function Welcome({ first }) {
       setOrgId(id)
       navigate(mode === 'create' ? '/setup' : '/availability')
     } catch (e2) {
-      setErr(/not found|invalid/i.test(e2.message) ? t('welcome.badCode') : e2.message)
+      setErr(/not found|invalid/i.test(e2.message) ? t('welcome.badCode') : errorText(e2))
     }
     setBusy(false)
   }
 
   return (
     <div className="wizard">
-      <div className="spread"><Brand /><div className="row"><LanguageSwitch />{first ? <Button variant="quiet" size="sm" onClick={() => api.signOut()}>{t('shell.signOut')}</Button> : <Button variant="quiet" size="sm" onClick={() => navigate('/')}>{t('common.back')}</Button>}</div></div>
+      <div className="spread"><Brand /><div className="row"><LanguageSwitch />{first ? <><Button variant="quiet" size="sm" onClick={() => navigate('/account')}>{t('shell.account')}</Button><Button variant="quiet" size="sm" onClick={() => api.signOut()}>{t('shell.signOut')}</Button></> : <Button variant="quiet" size="sm" onClick={() => navigate('/')}>{t('common.back')}</Button>}</div></div>
       <div className="stack-lg" style={{ marginTop: 40 }}>
         <div>
           <h1>{first ? t('welcome.hi', { name: profile.name.split(' ')[0] }) : t('welcome.addTitle')}</h1>

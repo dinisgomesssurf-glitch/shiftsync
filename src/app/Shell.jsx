@@ -39,6 +39,7 @@ export default function Shell() {
     isManager && { label: t('nav.myShifts'), icon: 'shifts', onClick: () => navigate('/shifts') },
     isManager && { label: t('nav.myAvailability'), icon: 'clock', onClick: () => navigate('/availability') },
     isManager && 'divider',
+    { label: t('account.title'), icon: 'settings', onClick: () => navigate('/account') },
     languageMenuItem(locale, setLocale),
     'divider',
     { label: t('shell.signOut'), onClick: () => api.signOut() },

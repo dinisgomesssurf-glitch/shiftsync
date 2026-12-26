@@ -20,7 +20,7 @@ const tpl = (weekday, name, start, end, min, target = min) => ({ id: id(), organ
 
 const db = {
   me: 'maya',
-  org: { id: ORG, name: 'Sunny Side Juice Bar', join_code: 'JUICE7', jurisdiction: 'CA-QC', currency: 'CAD', timezone: 'America/Toronto', generation_preset: 'balanced', labor_budget: null, min_staff_while_open: 1, staff_see_team: true, assume_available: true, rule_overrides: {} },
+  org: { id: ORG, name: 'Sunny Side Juice Bar', created_by: 'maya', join_code: 'JUICE7', jurisdiction: 'CA-QC', currency: 'CAD', timezone: 'America/Toronto', generation_preset: 'balanced', labor_budget: null, min_staff_while_open: 1, staff_see_team: true, assume_available: true, rule_overrides: {} },
   members: people.map(([pid, name, role, target, rate, senior]) => ({ id: pid, name, role, target_hours: target, max_hours: null, senior, contract_type: target >= 30 ? 'full_time' : 'part_time', roleIds: [], hourly_rate: rate })),
   roles: [],
   templates: [
@@ -79,13 +79,26 @@ export const demoApi = {
   deleteOrg: async () => { throw new Error(t('error.demoOff')) },
   leaveOrg: async () => { throw new Error(t('error.demoOff')) },
 
-  getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: isAdmin() ? db.timeOff : db.timeOff.filter(t => t.user_id === db.me), defaults: db.defaults }),
+  renameMe: (uid, name) => { db.members.find(m => m.id === uid).name = name; return wait() },
+  exportMyData: u => wait({
+    account: { name: db.members.find(m => m.id === u.id)?.name, username: u.id, email: u.email },
+    usualWeek: db.defaults.filter(r => r.user_id === u.id), availability: db.weekRows.filter(r => r.user_id === u.id),
+    timeOff: db.timeOff.filter(r => r.user_id === u.id), shifts: db.shifts.filter(s => s.user_id === u.id && db.schedules.find(x => x.id === s.schedule_id)?.published),
+  }),
+  deleteAccount: async () => { throw new Error(t('error.demoOff')) },
+
+  // Staff get what the real database lets them read: names of the team, and only their own availability and time off.
+  getOrg: () => {
+    const mine = rows => (isAdmin() ? rows : rows.filter(r => r.user_id === db.me))
+    const members = db.members.map(m => (isAdmin() || m.id === db.me ? m : { id: m.id, name: m.name, role: m.role, roleIds: m.roleIds, target_hours: null, max_hours: null, senior: null, contract_type: null, hourly_rate: null }))
+    return wait({ org: db.org, members, roles: db.roles, templates: db.templates, rules: isAdmin() ? db.rules : [], hours: db.hours, hoursSet: true, timeOff: mine(db.timeOff), defaults: mine(db.defaults) })
+  },
   getWeek(_o, weekStart) {
-    const schedule = db.schedules.find(s => s.period_start === weekStart) || null
+    const schedule = db.schedules.find(s => s.period_start === weekStart && (s.published || isAdmin())) || null
     return wait({
-      schedule, shifts: schedule ? db.shifts.filter(s => s.schedule_id === schedule.id) : [],
-      weekRows: db.weekRows.filter(r => r.week_start === weekStart),
-      report: schedule ? db.runs.filter(r => r.schedule_id === schedule.id).at(-1)?.explanations || null : null,
+      schedule, shifts: schedule ? db.shifts.filter(s => s.schedule_id === schedule.id && (isAdmin() || db.org.staff_see_team || s.user_id === db.me)) : [],
+      weekRows: db.weekRows.filter(r => r.week_start === weekStart && (isAdmin() || r.user_id === db.me)),
+      report: schedule && isAdmin() ? db.runs.filter(r => r.schedule_id === schedule.id).at(-1)?.explanations || null : null,
     })
   },
   historyHours: () => wait({}),
@@ -118,6 +131,8 @@ export const demoApi = {
   deleteRole: rid => { db.roles = db.roles.filter(r => r.id !== rid); db.members.forEach(m => { m.roleIds = m.roleIds.filter(x => x !== rid) }); return wait() },
   setMemberRole: (_o, uid, rid, on) => { const m = db.members.find(x => x.id === uid); m.roleIds = on ? [...m.roleIds, rid] : m.roleIds.filter(x => x !== rid); return wait() },
   saveMember: (_o, uid, d) => { Object.assign(db.members.find(m => m.id === uid), d); return wait() },
+  setManager: (_o, uid, on) => { db.members.find(m => m.id === uid).role = on ? 'admin' : 'member'; return wait() },
+  handOver: (_o, uid) => { db.org.created_by = uid; db.members.find(m => m.id === uid).role = 'admin'; return wait() },
   removeMember: (_o, uid) => { db.members = db.members.filter(m => m.id !== uid); return wait() },
   addRule: (_o, row) => { const r = { params: {}, ...row, id: id(), organization_id: ORG }; db.rules.push(r); return wait(r) },
   deleteRule: rid => { db.rules = db.rules.filter(r => r.id !== rid); return wait() },
