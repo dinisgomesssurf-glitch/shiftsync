@@ -43,20 +43,23 @@ npm run build       # production build into dist/
 | `src/data/hooks.js` | `useSession`, `useOrgData`, `useWeek`, `useAct` (run a change → toast → refresh queries). `api` is either the Supabase or demo API. |
 | `src/ui/` | Design system components (`kit.jsx`: Button, Input, Select, Switch, Dialog, Confirm, Menu…), `Icon`, `Toast`. |
 | `src/i18n/` | Translations: `en.js` (source), `fr-CA.js` (with `NEEDS_REVIEW`), `index.jsx` (`t()`, `I18nProvider`, `fmtMoney`), `engineText.js` (engine codes → sentences). |
+| `src/lib/invite.js` | Invite links and join codes: reads a code out of a typed code or a pasted link, makes new codes, remembers an invite while someone signs up. |
+| `src/lib/setup.js` | Suggested shifts in guided setup, for weekdays and weekends. |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
-| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`. |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`, `Join` (invite links), `NewPassword` (after a reset email). |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
-| `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend). |
+| `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend), in the publishing manager's language. `email.ts` holds the words and layout, with no network calls, so tests can render it. Leaves colleagues' shifts out for staff when `staff_see_team` is off. |
+| `supabase/functions/notify-availability/` | Edge function behind "Remind them": emails people who haven't said when they can work, at most once a day each. |
 | `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined, in English or French (`lang` from the app). |
 
-Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
+Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. `/join/:code` is the invite link: it opens on sign-up, or asks a signed-in person before joining (`useInvite` in `App.jsx`). Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
 ## How the important pieces work
 
 **Engine.** Stage A turns shift templates (`min` = must fill, `target` = nice to have) into one slot per person needed, adding legally required breaks. Stage B places people: required-on-shift rules first, then hardest slots first, a repair step for empty required slots, then seeded local search (simulated annealing). Fair hours: each person's fair share is proportional to the availability they offer while there is work, up to their target ("hours they'd like"); leftover hours go to whoever still has room. The output goes through `validateSchedule`, and anything that breaks a personal hard rule is left open rather than published. Every empty slot gets a plain-English reason. Same input + seed = same rota. A 30-person week takes about 160 ms. Presets: `balanced`, `cover_first`, `save_money`.
 
-**Availability** for one week, per person: rows in `availability` for that `week_start` win. Otherwise their usual week from `availability_default` applies. Otherwise, if `organizations.assume_available` is true, they count as free any time. A row with `00:00–00:00` means "any time that day".
+**Availability** for one week, per person: rows in `availability` for that `week_start` win. Otherwise their usual week from `availability_default` applies. Otherwise, if `organizations.assume_available` is true, they count as free any time. A row with `00:00–00:00` means "any time that day". A usual week of a single `99:99` row (`NEVER` in `engineAdapter.js`) means "can't work any day", so it counts as an answer.
 
 **Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
 

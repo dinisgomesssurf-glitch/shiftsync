@@ -29,7 +29,7 @@ export default function TimeOff() {
           <h1>{t('timeOff.title')}</h1>
           <p>{isManager ? t('timeOff.leadManager') : t('timeOff.leadStaff')}</p>
         </div>
-        <Button variant="primary" icon="plus" onClick={() => setAsking(true)}>{t('timeOff.ask')}</Button>
+        <Button variant={isManager ? undefined : 'primary'} icon="plus" onClick={() => setAsking(true)}>{t(isManager ? 'timeOff.askManager' : 'timeOff.ask')}</Button>
       </div>
       {isManager
         ? <ManagerView requests={visible} members={orgQ.data.members} />
