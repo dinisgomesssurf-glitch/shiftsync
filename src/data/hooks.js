@@ -12,7 +12,7 @@ export const api = IS_DEMO ? demoApi : supabaseApi
 /**
  * Who is signed in. status: 'loading' | 'waking' | 'error' | 'out' | 'in'
  * The free database sleeps when nobody uses it and needs up to a minute to wake.
- * So a failed first call is tried again for a while ('waking'), never shown as "signed out".
+ * So a slow or failed first call shows 'waking' and is tried again, never shown as "signed out".
  */
 export function useSession() {
   const [state, setState] = useState({ status: 'loading', profile: null })
@@ -23,6 +23,7 @@ export function useSession() {
       clearTimeout(timer)
       const current = () => !stopped && user?.id === last?.id
       if (!user) return setState({ status: 'out', profile: null })
+      const slow = setTimeout(() => current() && setState(s => (s.status === 'loading' ? { status: 'waking', profile: null } : s)), 4000)
       try {
         const profile = await api.getProfile(user)
         if (!current()) return
@@ -33,7 +34,7 @@ export function useSession() {
         if (tries >= 10) return setState(s => (s.status === 'in' ? s : { status: 'error', profile: null }))
         setState(s => (s.status === 'in' && s.profile.id === user.id ? s : { status: 'waking', profile: null }))
         timer = setTimeout(() => load(user, tries + 1), 5000)
-      }
+      } finally { clearTimeout(slow) }
     }
     const apply = user => { if (user?.id !== last?.id || !user) { last = user; load(user) } }
     api.getSession().then(apply)

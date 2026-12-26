@@ -233,7 +233,10 @@ begin
     from jsonb_to_recordset(coalesce(p_shifts, '[]'::jsonb)) as x(user_id uuid, date date)
    where (x.user_id is not null and not exists (
             select 1 from public.organization_members m
-             where m.organization_id = s.organization_id and m.user_id = x.user_id))
+             where m.organization_id = s.organization_id and m.user_id = x.user_id)
+          and not exists ( -- already worked that day in this week, and has left since
+            select 1 from public.shifts old
+             where old.schedule_id = p_schedule_id and old.user_id = x.user_id and old.date = x.date))
       or x.date is null or x.date < s.period_start or x.date > s.period_end;
   if bad > 0 then
     raise exception 'invalid shifts: % row(s) have a non-member or a date outside the period', bad;

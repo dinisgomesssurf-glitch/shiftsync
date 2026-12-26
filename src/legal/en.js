@@ -50,8 +50,8 @@ export default {
         ],
       ] },
       { title: 'How the schedule is made', blocks: [
-        'When a manager asks for a schedule, a program suggests one. It looks at the shifts the business needs, when each person can work, time off, skills, the hours each person would like, hours worked in the last four weeks, hour limits, labour rules, the manager’s own planning rules and, to stay within a wage budget, pay per hour.',
-        'It shares hours by availability: people who are free more often get more hours, up to what they’d like. It doesn’t know or guess your age, gender, health or how well you work.',
+        'When a manager asks for a schedule, a program suggests one. It looks at the shifts the business needs, when each person can work, time off, skills, the hours each person would like, hours worked in the last four weeks, hour limits, who should work alongside someone experienced, labour rules, the manager’s own planning rules and, to stay within a wage budget, pay per hour.',
+        'It shares hours by availability: people who are free more often get more hours, up to what they’d like. It doesn’t know or guess your age, gender, health, or how well you work.',
         'A manager checks the result, can change anything, and decides to publish it. If you want to know why you were or weren’t given a shift, or you think it’s wrong, ask your manager.',
       ] },
       { title: 'Your rights', blocks: [

@@ -226,9 +226,11 @@ describe('limits', () => {
     for (let i = 0; i < 12; i++) await as('manager', `insert into schedule_runs (schedule_id, engine_version, seed) values (1, 'x', ${i})`)
     expect((await admin(`select seed::int from schedule_runs order by created_at`)).map(r => r.seed)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
-  it('gives no function to people who are not signed in, except the two on purpose', async () => {
+  it('gives no function to people who are not signed in, except the ones on purpose', async () => {
+    // calendar_feed: a calendar app can't sign in, so its long random link is the key.
+    const onPurpose = ['calendar_feed', 'check_username_available', 'ping']
     const open = await admin(`select proname from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute') order by 1`)
-    expect(open.map(r => r.proname)).toEqual(['check_username_available', 'ping'])
+    expect(open.map(r => r.proname).filter(name => !onPurpose.includes(name))).toEqual([])
   })
   it('pins search_path on every function that runs with extra rights', async () => {
     expect(await admin(`select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not coalesce(array_to_string(proconfig, ',') like '%search_path=%', false)`)).toEqual([])

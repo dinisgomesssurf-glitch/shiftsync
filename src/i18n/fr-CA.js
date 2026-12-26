@@ -306,6 +306,7 @@ export default {
   'grid.addFor': 'Ajouter un quart pour {name}, {day}',
   'grid.addMore': '+ ajouter',
   'grid.off': 'Congé',
+  'grid.leftTeam': 'A quitté l’équipe',
 
   // ── Shift dialogs ──
   'shift.updated': 'Quart modifié',

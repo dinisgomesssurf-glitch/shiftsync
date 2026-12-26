@@ -48,7 +48,7 @@ export default {
         ],
       ] },
       { title: 'Comment l’horaire est créé', blocks: [
-        'Quand un·e gestionnaire demande un horaire, un programme en propose un. Il tient compte des quarts dont le commerce a besoin, des disponibilités de chaque personne, des congés, des compétences, des heures souhaitées, des heures travaillées dans les quatre dernières semaines, des limites d’heures, des normes du travail, des règles de planification du ou de la gestionnaire et, pour respecter un budget de salaires, du salaire horaire.',
+        'Quand un·e gestionnaire demande un horaire, un programme en propose un. Il tient compte des quarts dont le commerce a besoin, des disponibilités de chaque personne, des congés, des compétences, des heures souhaitées, des heures travaillées dans les quatre dernières semaines, des limites d’heures, des personnes qui doivent travailler avec quelqu’un d’expérience, des normes du travail, des règles de planification du ou de la gestionnaire et, pour respecter un budget de salaires, du salaire horaire.',
         'Il répartit les heures selon les disponibilités\u00a0: les personnes libres plus souvent reçoivent plus d’heures, jusqu’au nombre souhaité. Il ne connaît ni ne devine votre âge, votre genre, votre santé ou la qualité de votre travail.',
         'Un·e gestionnaire vérifie le résultat, peut tout modifier et décide de le publier. Si vous voulez savoir pourquoi vous avez reçu ou non un quart, ou si vous pensez qu’il y a une erreur, demandez à votre gestionnaire.',
       ] },

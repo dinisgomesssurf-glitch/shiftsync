@@ -301,6 +301,7 @@ export default {
   'grid.addFor': 'Add shift for {name}, {day}',
   'grid.addMore': '+ add',
   'grid.off': 'Off',
+  'grid.leftTeam': 'Left the team',
 
   // ── Shift dialogs ──
   'shift.updated': 'Shift updated',

@@ -1,7 +1,7 @@
 // In-memory version of the API with a sample juice bar, served at /demo.
 // Nothing is saved: reloading the page resets it. It lets anyone try the app
 // without an account, and lets us check screens without touching real data.
-import { addDaysISO, weekStartOf } from '../lib/dates'
+import { addDaysISO, todayISO, weekStartOf } from '../lib/dates'
 import { t } from '../i18n'
 
 let seq = 1000
@@ -111,7 +111,7 @@ export const demoApi = {
   saveSchedule(scheduleId, shifts, version) {
     const s = db.schedules.find(x => x.id === scheduleId)
     if (version != null && s.version !== version) return Promise.reject(new Error('stale_version'))
-    db.shifts = db.shifts.filter(x => x.schedule_id !== scheduleId).concat(shifts.map(x => ({ ...x, id: id(), schedule_id: scheduleId })))
+    db.shifts = db.shifts.filter(x => x.schedule_id !== scheduleId || x.person_name).concat(shifts.map(x => ({ ...x, id: id(), schedule_id: scheduleId })))
     s.version++
     return wait(s.version)
   },
@@ -133,7 +133,17 @@ export const demoApi = {
   saveMember: (_o, uid, d) => { Object.assign(db.members.find(m => m.id === uid), d); return wait() },
   setManager: (_o, uid, on) => { db.members.find(m => m.id === uid).role = on ? 'admin' : 'member'; return wait() },
   handOver: (_o, uid) => { db.org.created_by = uid; db.members.find(m => m.id === uid).role = 'admin'; return wait() },
-  removeMember: (_o, uid) => { db.members = db.members.filter(m => m.id !== uid); return wait() },
+  // Like the database: shifts already worked keep the person's name, later ones are free again.
+  removeMember: (_o, uid) => {
+    const name = db.members.find(m => m.id === uid)?.name, today = todayISO()
+    db.shifts = db.shifts.filter(s => s.user_id !== uid || s.date < today).map(s => (s.user_id === uid ? { ...s, user_id: null, person_name: name } : s))
+    db.members = db.members.filter(m => m.id !== uid)
+    db.rules = db.rules.filter(r => r.member_id !== uid && r.other_member_id !== uid)
+    db.defaults = db.defaults.filter(r => r.user_id !== uid)
+    db.weekRows = db.weekRows.filter(r => r.user_id !== uid)
+    db.timeOff = db.timeOff.filter(r => r.user_id !== uid)
+    return wait()
+  },
   addRule: (_o, row) => { const r = { params: {}, ...row, id: id(), organization_id: ORG }; db.rules.push(r); return wait(r) },
   deleteRule: rid => { db.rules = db.rules.filter(r => r.id !== rid); return wait() },
 
