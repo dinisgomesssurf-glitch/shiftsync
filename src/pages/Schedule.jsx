@@ -12,6 +12,7 @@ import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
 import WeekGrid from './schedule/WeekGrid'
 import { AssignDialog, ShiftDialog } from './schedule/ShiftDialogs'
+import ShareDialog from './schedule/ShareDialog'
 
 export default function Schedule() {
   const { org, profile } = useApp()
@@ -157,10 +158,12 @@ export default function Schedule() {
         </div>
         {hasShifts && (
           <div className="row">
+            <IconButton icon="print" className="desk-only" label={t('schedule.printShare')} outlined onClick={() => setDialog({ type: 'share' })} />
             <Menu items={[
               !over && { label: t('schedule.fillGaps'), icon: 'spark', onClick: () => build('gaps') },
               !over && { label: t('schedule.rebuildAll'), icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
-              published && 'divider',
+              !over && 'divider',
+              { label: t('schedule.printShare'), icon: 'print', onClick: () => setDialog({ type: 'share' }) },
               published && { label: t('schedule.emailAgain'), icon: 'send', onClick: async () => { const r = await api.notify(schedule.id, 'updated'); toast(r?.sent ? t('schedule.emailed', { count: r.sent }) : t('schedule.noEmails')) } },
               published && { label: t('schedule.unpublish'), onClick: () => act(() => api.setPublished(schedule.id, false), { done: t('schedule.unpublished'), refresh: ['week'] }) },
               'divider',
@@ -244,6 +247,7 @@ export default function Schedule() {
 
       {dialog?.type === 'shift' && <ShiftDialog ctx={ctx} shifts={shifts} shift={dialog.shift} memberId={dialog.memberId} date={dialog.date} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
       {dialog?.type === 'assign' && <AssignDialog ctx={ctx} shifts={shifts} slot={dialog.slot} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'share' && <ShareDialog data={d} weekStart={weekStart} shifts={shifts} open={requiredOpen} published={published} onClose={() => setDialog(null)} />}
       {dialog?.type === 'rebuild' && <Confirm title={t('schedule.rebuildTitle')} confirmLabel={t('schedule.rebuildConfirm')} onConfirm={() => build('all')} onClose={() => setDialog(null)}>{t('schedule.rebuildBody')}{underWay && ' ' + t('schedule.rebuildPast')}</Confirm>}
       {dialog?.type === 'publish' && <Confirm title={t('schedule.publishGapsTitle', { count: requiredOpen.length })} confirmLabel={t('schedule.publishAnyway')} onConfirm={publish} onClose={() => setDialog(null)}>{t('schedule.publishGapsBody')}</Confirm>}
       {dialog?.type === 'clear' && <Confirm title={t('schedule.clearTitle')} confirmLabel={t('schedule.clearButton')} onClose={() => setDialog(null)} onConfirm={clear}>{t('schedule.clearBody')}</Confirm>}

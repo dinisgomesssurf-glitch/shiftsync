@@ -1,5 +1,5 @@
 // Shared building blocks. Every screen is made from these, so they all look alike.
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { initials, tintFor } from '../lib/dates'
 import { t } from '../i18n'
@@ -103,6 +103,14 @@ export function Confirm({ title, children, confirmLabel, onConfirm, onClose }) {
 export function Menu({ trigger, items, align = 'right', up }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  const panel = useRef(null)
+  // Slide a menu that would stick out of a narrow screen back into view.
+  useLayoutEffect(() => {
+    if (!open) return
+    const { left, right } = panel.current.getBoundingClientRect()
+    const by = left < 8 ? 8 - left : Math.min(0, document.documentElement.clientWidth - 8 - right)
+    if (by) panel.current.style.translate = `${by}px`
+  }, [open])
   useEffect(() => {
     if (!open) return
     const close = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
@@ -114,7 +122,7 @@ export function Menu({ trigger, items, align = 'right', up }) {
     <div className="menu-wrap" ref={ref}>
       {trigger({ onClick: () => setOpen(o => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}
       {open && (
-        <div className={`menu${align === 'left' ? ' left' : ''}${up ? ' up' : ''}`} role="menu">
+        <div ref={panel} className={`menu${align === 'left' ? ' left' : ''}${up ? ' up' : ''}`} role="menu">
           {items.filter(Boolean).map((it, i) => it === 'divider' ? <hr key={i} />
             : it.heading ? <div key={i} className="menu-label">{it.heading}</div>
             : <button key={i} type="button" role="menuitem" className={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick() }}>

@@ -232,6 +232,23 @@ export default {
   'schedule.clearButton': 'Clear week',
   'schedule.cleared': 'Week cleared',
   'schedule.clearBody': 'Every shift in this week is removed, pinned ones too. You can undo it right afterwards.',
+  'schedule.printShare': 'Print or share',
+
+  // ── Printed or shared week ──
+  'sheet.title': 'Print or share this week',
+  'sheet.draftNote': 'You haven’t published this week yet, so it’s marked as a draft.',
+  'sheet.preview': 'Preview of the week',
+  'sheet.print': 'Print',
+  'sheet.save': 'Save image',
+  'sheet.share': 'Share image',
+  'sheet.saved': 'Image saved to your downloads',
+  'sheet.failed': 'The image couldn’t be made. Try printing instead.',
+  'sheet.withOpen': 'Show the shifts nobody has yet',
+  'sheet.file': 'schedule',
+  'sheet.toFill': 'Still to fill',
+  'sheet.draft': 'Draft, may still change',
+  'sheet.madeWith': 'Made with ShiftSync',
+  'sheet.asOf': 'As of {date}, {time}',
 
   // ── Week grid ──
   'grid.label': 'Weekly schedule',

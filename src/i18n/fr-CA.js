@@ -237,6 +237,23 @@ export default {
   'schedule.clearButton': 'Vider la semaine',
   'schedule.cleared': 'Semaine vidée',
   'schedule.clearBody': 'Tous les quarts de cette semaine seront supprimés, même ceux qui sont épinglés. Vous pourrez annuler tout de suite après.',
+  'schedule.printShare': 'Imprimer ou partager',
+
+  // ── Printed or shared week ──
+  'sheet.title': 'Imprimer ou partager cette semaine',
+  'sheet.draftNote': 'Cette semaine n’est pas encore publiée\xa0: elle porte donc la mention «\xa0ébauche\xa0».',
+  'sheet.preview': 'Aperçu de la semaine',
+  'sheet.print': 'Imprimer',
+  'sheet.save': 'Enregistrer l’image',
+  'sheet.share': 'Partager l’image',
+  'sheet.saved': 'Image enregistrée dans vos téléchargements',
+  'sheet.failed': 'L’image n’a pas pu être créée. Essayez plutôt d’imprimer.',
+  'sheet.withOpen': 'Afficher les quarts que personne n’a encore',
+  'sheet.file': 'horaire',
+  'sheet.toFill': 'À pourvoir',
+  'sheet.draft': 'Ébauche, peut encore changer',
+  'sheet.madeWith': 'Créé avec ShiftSync',
+  'sheet.asOf': 'En date du {date}, {time}',
 
   // ── Week grid ──
   'grid.label': 'Horaire de la semaine',
