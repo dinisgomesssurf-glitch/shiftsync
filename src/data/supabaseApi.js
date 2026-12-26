@@ -2,7 +2,7 @@
 // directly; they use the hooks in ./hooks.js, which call these functions.
 // demoApi.js implements the same functions in memory.
 import { supabase } from '../lib/supabase'
-import { addDaysISO, toMins } from '../lib/dates'
+import { addDaysISO, toMins, weekStartOf } from '../lib/dates'
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data }
 
@@ -81,6 +81,14 @@ export const supabaseApi = {
       shifts = s; report = run?.explanations || null
     }
     return { schedule, shifts, weekRows, report }
+  },
+
+  /** Monday of the latest week before weekStart that has shifts, or null. */
+  async lastPlannedWeek(orgId, weekStart) {
+    const rows = must(await supabase.from('shifts').select('date, schedules!inner(organization_id, kind)')
+      .eq('schedules.organization_id', orgId).eq('schedules.kind', 'week').not('user_id', 'is', null)
+      .lt('date', weekStart).order('date', { ascending: false }).limit(1))
+    return rows.length ? weekStartOf(rows[0].date) : null
   },
 
   async historyHours(orgId, weekStart) {

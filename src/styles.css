@@ -190,6 +190,10 @@ button.list-item:hover { background: var(--paper); }
 .toasts { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
 .toast { background: var(--ink); color: #fff; padding: 11px 18px; border-radius: var(--r-pill); font-weight: 500; font-size: 14.5px; box-shadow: var(--shadow-pop); animation: rise .18s; max-width: min(92vw, 520px); }
 .toast.error { background: var(--bad); }
+.toast.has-action { display: flex; align-items: center; gap: 14px; padding: 6px 8px 6px 18px; pointer-events: auto; }
+.toast.has-action button { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: rgba(255, 255, 255, .16); color: #fff; font-weight: 650; }
+.toast.has-action button:hover { background: rgba(255, 255, 255, .26); }
+.toast.has-action button:focus-visible { outline-color: #fff; }
 @media (max-width: 860px) { .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); } }
 
 /* ── App shell ── */

@@ -29,16 +29,21 @@ export function ShiftDialog({ ctx, shifts, shift, memberId, date, getScheduleId,
     if (!start || !end || start === end) return
     setBusy(true)
     const row = { user_id: who, start_time: start, end_time: end, break_minutes: brk }
+    const undo = editing
+      ? () => api.updateShift(shift.id, { user_id: shift.user_id, start_time: shift.start_time, end_time: shift.end_time, break_minutes: shift.break_minutes, locked: !!shift.locked })
+      : added => api.deleteShift(added.id)
     const ok = await act(async () => {
       if (editing) return api.updateShift(shift.id, { ...row, locked })
       const scheduleId = await getScheduleId()
       return api.addShift({ ...row, schedule_id: scheduleId, date: day, day_index: dayIndex(ctx.weekStart, day) })
-    }, { done: editing ? t('shift.updated') : t('shift.added'), refresh: ['week'] })
+    }, { done: editing ? t('shift.updated') : t('shift.added'), undo, refresh: ['week'] })
     setBusy(false)
     if (ok) onClose()
   }
   async function remove() {
-    if (await act(() => api.deleteShift(shift.id), { done: t('shift.removed'), refresh: ['week'] })) onClose()
+    const undo = () => api.addShift(Object.fromEntries(['schedule_id', 'user_id', 'date', 'day_index', 'start_time', 'end_time', 'role_id', 'break_minutes', 'kind', 'locked']
+      .filter(k => shift[k] != null).map(k => [k, shift[k]])))
+    if (await act(() => api.deleteShift(shift.id), { done: t('shift.removed'), undo, refresh: ['week'] })) onClose()
   }
 
   return (
@@ -88,7 +93,7 @@ export function AssignDialog({ ctx, shifts, slot, getScheduleId, act, onClose })
         schedule_id: scheduleId, user_id: m.id, date: slot.date, day_index: slot.weekday,
         start_time: slot.start, end_time: slot.end, role_id: slot.roleId, break_minutes: breakFor(ctx.org, slot.start, slot.end),
       })
-    }, { done: t('assign.done', { name: m.name.split(' ')[0], day: dayShort(slot.weekday), time: timeRange(slot.start, slot.end) }), refresh: ['week'] })
+    }, { done: t('assign.done', { name: m.name.split(' ')[0], day: dayShort(slot.weekday), time: timeRange(slot.start, slot.end) }), undo: added => api.deleteShift(added.id), refresh: ['week'] })
     setBusy(null)
     if (ok) onClose()
   }

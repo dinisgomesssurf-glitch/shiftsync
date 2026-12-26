@@ -2,6 +2,7 @@
 // Nothing is saved: reloading the page resets it. It lets anyone try the app
 // without an account, and lets us check screens without touching real data.
 import { addDaysISO, weekStartOf } from '../lib/dates'
+import { runGenerator, toSavePayload } from '../lib/engineAdapter'
 import { t } from '../i18n'
 
 let seq = 1000
@@ -57,6 +58,18 @@ db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: a
     { id: id(), organization_id: ORG, user_id: 'zoe', start_date: addDaysISO(later, 4), end_date: addDaysISO(later, 6), reason: 'Long weekend away', status: 'pending', decided_by: null, decided_at: null, created_at: made },
   )
 }
+// Last week was planned and published, so there is something to look back at and copy.
+// Built the first time a week is opened, not on load: the real app imports this file too.
+let seeded = false
+function seedLastWeek() {
+  if (seeded) return
+  seeded = true
+  const weekStart = addDaysISO(weekStartOf(), -7)
+  const { result } = runGenerator({ ...db, weekRows: [], timeOff: [], weekStart, seed: 7 })
+  const schedule = { id: id(), organization_id: ORG, kind: 'week', period_start: weekStart, period_end: addDaysISO(weekStart, 6), published: true, version: 2 }
+  db.schedules.push(schedule)
+  db.shifts.push(...toSavePayload(result.shifts).map(s => ({ ...s, id: id(), schedule_id: schedule.id })))
+}
 const isAdmin = () => db.members.find(m => m.id === db.me)?.role === 'admin'
 
 const listeners = new Set()
@@ -81,6 +94,7 @@ export const demoApi = {
 
   getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: isAdmin() ? db.timeOff : db.timeOff.filter(t => t.user_id === db.me), defaults: db.defaults }),
   getWeek(_o, weekStart) {
+    seedLastWeek()
     const schedule = db.schedules.find(s => s.period_start === weekStart) || null
     return wait({
       schedule, shifts: schedule ? db.shifts.filter(s => s.schedule_id === schedule.id) : [],
@@ -89,6 +103,11 @@ export const demoApi = {
     })
   },
   historyHours: () => wait({}),
+  lastPlannedWeek: (_o, weekStart) => {
+    seedLastWeek()
+    const last = db.shifts.filter(s => s.user_id && s.date < weekStart).reduce((a, s) => (s.date > a ? s.date : a), '')
+    return wait(last ? weekStartOf(last) : null)
+  },
 
   ensureWeek(_o, weekStart) {
     let s = db.schedules.find(x => x.period_start === weekStart)

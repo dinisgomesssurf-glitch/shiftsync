@@ -41,7 +41,8 @@ export function unfilledText(entry) {
     ...Object.entries(b.counts || {}).filter(([, n]) => n > 0).map(([code, count]) => t(`why.${code}`, { count })),
     ...(b.blocked || []).map(({ name, code }) => {
       const lim = b.limits?.[LIMIT_FOR[code]]
-      return t(`why.${code}`, { name, limit: lim != null ? fmtNumber(lim) : '' })
+      // unavailable / time_off / missing_role count people above; about one person they need their own words.
+      return t(has(`why.${code}Person`) ? `why.${code}Person` : `why.${code}`, { name, limit: lim != null ? fmtNumber(lim) : '' })
     }),
   ]
   const text = parts.length ? parts.join('; ') : t('why.nobody')

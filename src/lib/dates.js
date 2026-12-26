@@ -13,6 +13,10 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 export const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 
 export function todayISO() { return iso(new Date()) }
+/** This moment as a local date and time of day: { date: '2026-12-09', time: '14:30' }. */
+export function nowLocal(d = new Date()) { return { date: iso(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` } }
+/** Has something that starts on this date, at this time, already begun? */
+export const hasStarted = (date, start, now = nowLocal()) => date < now.date || (date === now.date && hhmm(start) <= now.time)
 export function addDaysISO(s, n) { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d) }
 export function weekStartOf(s = todayISO()) {
   const d = parseISO(s)

@@ -28,7 +28,7 @@ import type {
 } from './types'
 import { validateSchedule } from './validate'
 
-export const ENGINE_VERSION = '2.1.1'
+export const ENGINE_VERSION = '2.2.0'
 
 export const PRESETS: Record<string, Weights> = {
   balanced: { coverage: 10, fairness: 4, preference: 2, pattern: 1, cost: 3 },
@@ -39,7 +39,18 @@ const MANDATORY_PENALTY = 1000 // per unfilled mandatory slot (dominates every s
 const SOFT_RULE_PENALTY = 50 // per broken "can't be alone" (fixed after search if possible)
 const OPTIONAL_WEIGHT = 0.3
 
+/** Rules about one person's own shifts. Breaking one means they can't do the shift. */
+export const PERSONAL_RULES: ReadonlySet<string> = new Set([
+  'overlap', 'unavailable', 'time_off', 'missing_role', 'min_rest', 'max_daily_hours', 'max_weekly_hours',
+  'contract_max_hours', 'weekly_rest', 'max_shifts_week', 'cant_work_with',
+])
+
 // ───────────────────────── Stage A ─────────────────────────
+
+/** True when something starting then is already under way (or over) at `notBefore`. */
+function begun(nb: GenerateInput['notBefore'], date: string, start: string): boolean {
+  return !!nb && (date < nb.date || (date === nb.date && start <= nb.time))
+}
 
 export function buildSlots(input: GenerateInput): Slot[] {
   const slots: Slot[] = []
@@ -49,6 +60,7 @@ export function buildSlots(input: GenerateInput): Slot[] {
   const usedLocks = new Set<string>()
 
   const push = (src: { id: string; start: string; end: string; roleId?: string | null; min: number; target: number; breakMinutes?: number; kind?: Shift['kind']; label?: string }, date: string) => {
+    if (begun(input.notBefore, date, src.start)) return
     const span = shiftSpan(src)
     const brk = Math.max(src.breakMinutes || 0, requiredBreakMinutes(input.rulePack, span))
     const heads = Math.max(src.min, src.target)
@@ -366,7 +378,7 @@ export function generate(input: GenerateInput): GenerateResult {
     if (rule.type !== 'required_on_shift') continue
     for (let d = 0; d < days; d++) {
       const date = addDays(P, d)
-      if (weekdayOf(date) !== rule.weekday || (input.closures || []).includes(date)) continue
+      if (weekdayOf(date) !== rule.weekday || (input.closures || []).includes(date) || begun(input.notBefore, date, rule.start)) continue
       const need = shiftInterval({ date, start: rule.start, end: rule.end }, P)
       if (isCovered(need, rota.list(rule.memberId).map(p => p.iv))) continue
       const cands = slots.map((_, i) => i)
@@ -493,9 +505,8 @@ export function generate(input: GenerateInput): GenerateResult {
   const allShifts = [...locked, ...out]
   const check = validateSchedule({ ...input, shifts: allShifts })
   // Safety net: a per-person hard break here would be an engine bug — open the shift rather than publish it.
-  const PERSONAL = new Set(['overlap', 'unavailable', 'time_off', 'missing_role', 'min_rest', 'max_daily_hours', 'max_weekly_hours', 'contract_max_hours', 'weekly_rest', 'max_shifts_week', 'cant_work_with'])
   const unsafe = new Set<string>()
-  for (const v of check.violations) if (PERSONAL.has(v.code)) for (const id of v.shiftIds) if (id.startsWith('g-')) unsafe.add(id)
+  for (const v of check.violations) if (PERSONAL_RULES.has(v.code)) for (const id of v.shiftIds) if (id.startsWith('g-')) unsafe.add(id)
   if (unsafe.size) {
     slots.forEach((s, i) => { if (unsafe.has(`g-${s.id}`)) final.set(i, null) })
   }
