@@ -4,7 +4,7 @@
 // lawyer has checked both languages; it shows the "draft" banner and softens the
 // line on the sign-up form.
 export const DRAFT = true
-export const UPDATED = '2026-12-27'
+export const UPDATED = '2026-12-29'
 export const DETAILS = {
   operator: null, // the person or company that runs ShiftSync, as registered
   address: null,

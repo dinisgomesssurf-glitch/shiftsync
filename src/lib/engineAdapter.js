@@ -64,6 +64,12 @@ export function withPeopleWhoLeft(members, shifts) {
 }
 
 /**
+ * A usual-week row with these times means "can't work". Only needed when every
+ * day is off: without a row, the person would look like they never answered.
+ */
+export const NEVER = '99:99'
+
+/**
  * Who can work when, for one week. Per person:
  *  1. rows entered for that specific week win;
  *  2. otherwise their usual week applies;
@@ -80,7 +86,7 @@ export function effectiveAvailability({ members, weekRows, defaults, weekStart, 
       for (const r of wk) if (r.is_available !== false) windows.push({ memberId: m.id, date: addDaysISO(weekStart, r.day_index), start: hhmm(r.start_time), end: hhmm(r.end_time) })
     } else if (df.length) {
       source[m.id] = 'usual'
-      for (const r of df) windows.push({ memberId: m.id, date: addDaysISO(weekStart, r.weekday), start: hhmm(r.start_time), end: hhmm(r.end_time) })
+      for (const r of df) if (hhmm(r.start_time) !== NEVER) windows.push({ memberId: m.id, date: addDaysISO(weekStart, r.weekday), start: hhmm(r.start_time), end: hhmm(r.end_time) })
     } else if (assumeAvailable) {
       source[m.id] = 'assumed'
       for (let d = 0; d < 7; d++) windows.push({ memberId: m.id, date: addDaysISO(weekStart, d), start: '00:00', end: '00:00' }) // 24h

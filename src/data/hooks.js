@@ -9,14 +9,24 @@ import { errorText } from '../lib/errors'
 export const IS_DEMO = typeof window !== 'undefined' && /^\/demo(\/|$)/.test(window.location.pathname)
 export const api = IS_DEMO ? demoApi : supabaseApi
 
+const RESETTING = 'shiftsync.resetting' // survives a reload halfway through choosing a new password
+const resetting = {
+  get: () => { try { return sessionStorage.getItem(RESETTING) === '1' } catch { return false } },
+  set: on => { try { if (on) sessionStorage.setItem(RESETTING, '1'); else sessionStorage.removeItem(RESETTING) } catch { /* private mode */ } },
+}
+
 /**
  * Who is signed in. status: 'loading' | 'waking' | 'error' | 'out' | 'in'
  * The free database sleeps when nobody uses it and needs up to a minute to wake.
  * So a slow or failed first call shows 'waking' and is tried again, never shown as "signed out".
+ * newPassword is true after opening a "reset your password" email, until passwordDone().
  */
 export function useSession() {
   const [state, setState] = useState({ status: 'loading', profile: null })
   const [again, setAgain] = useState(0)
+  const [newPassword, setNewPassword] = useState(() => api.emailLink().resetPassword || resetting.get())
+  useEffect(() => { resetting.set(newPassword) }, [newPassword])
+  const passwordDone = useCallback(() => setNewPassword(false), [])
   useEffect(() => {
     let last, timer, stopped = false
     const load = async (user, tries = 0) => {
@@ -38,7 +48,11 @@ export function useSession() {
     }
     const apply = user => { if (user?.id !== last?.id || !user) { last = user; load(user) } }
     api.getSession().then(apply)
-    const off = api.onAuthChange(apply)
+    const off = api.onAuthChange((user, event) => {
+      if (event === 'PASSWORD_RECOVERY') setNewPassword(true)
+      if (event === 'SIGNED_OUT') setNewPassword(false)
+      apply(user)
+    })
     return () => { stopped = true; clearTimeout(timer); off() }
   }, [again])
   /** Reads the profile again: after a new name, or to try again after an error. */
@@ -46,7 +60,7 @@ export function useSession() {
     setState(s => (s.status === 'in' ? s : { status: 'loading', profile: null }))
     setAgain(n => n + 1)
   }, [])
-  return { ...state, reload }
+  return { ...state, reload, newPassword, passwordDone }
 }
 
 export const AppContext = createContext(null)

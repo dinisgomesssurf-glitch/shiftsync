@@ -11,7 +11,7 @@ export default {
       ] },
       { title: 'What is stored', blocks: [
         { head: ['What', 'Details', 'Who enters it', 'Why'], rows: [
-          ['Your account', 'Name, username, email address, language, and your password in scrambled form that nobody can read', 'You', 'So you can sign in and your team knows who you are'],
+          ['Your account', 'Name, username, email address, language, your password in scrambled form that nobody can read, and the invite code you signed up with, until it’s used', 'You', 'So you can sign in and your team knows who you are'],
           ['Work details', 'The business you’re in, whether you’re a manager, hours you’d like, hour limit, type of contract, skills, pay per hour, and whether you should work alongside someone experienced', 'Your manager', 'To plan shifts and estimate wages'],
           ['Planning rules', 'For example, two people who shouldn’t be scheduled together', 'Your manager', 'To plan shifts'],
           ['Availability and time off', 'When you can work, the dates you ask for, and a reason if you choose to give one', 'You', 'So you aren’t scheduled when you can’t work'],

@@ -9,7 +9,7 @@ export default {
       ] },
       { title: 'Ce qui est conservé', blocks: [
         { head: ['Quoi', 'Détails', 'Qui l’entre', 'Pourquoi'], rows: [
-          ['Votre compte', 'Nom, nom d’utilisateur, adresse courriel, langue, et votre mot de passe sous une forme chiffrée que personne ne peut lire', 'Vous', 'Pour ouvrir une session et pour que votre équipe sache qui vous êtes'],
+          ['Votre compte', 'Nom, nom d’utilisateur, adresse courriel, langue, votre mot de passe sous une forme chiffrée que personne ne peut lire, et le code d’invitation utilisé à l’inscription, jusqu’à ce qu’il serve', 'Vous', 'Pour ouvrir une session et pour que votre équipe sache qui vous êtes'],
           ['Renseignements de travail', 'Le commerce dont vous faites partie, si vous êtes gestionnaire, les heures souhaitées, la limite d’heures, le type de contrat, les compétences, le salaire horaire, et s’il vaut mieux que vous travailliez avec une personne d’expérience', 'Votre gestionnaire', 'Pour planifier les quarts et estimer les salaires'],
           ['Règles de planification', 'Par exemple, deux personnes à ne pas mettre à l’horaire ensemble', 'Votre gestionnaire', 'Pour planifier les quarts'],
           ['Disponibilités et congés', 'Quand vous pouvez travailler, les dates demandées, et une raison si vous choisissez d’en donner une', 'Vous', 'Pour ne pas vous mettre à l’horaire quand vous ne pouvez pas travailler'],

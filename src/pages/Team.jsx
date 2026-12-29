@@ -4,19 +4,21 @@ import { dayShort, timeRange } from '../lib/dates'
 import { t } from '../i18n'
 import { Avatar, Button, Confirm, Dialog, Input, LoadError, More, Select, Spinner, Switch, Tag } from '../ui/kit'
 import Icon from '../ui/Icon'
-import InviteCode from '../ui/InviteCode'
+import InviteTeam from '../ui/InviteTeam'
+import { RemindButton } from './schedule/MissingAvailability'
 import { ownerId } from '../lib/owner'
 import AccessSection from './team/AccessSection'
 
 const num = v => (v === '' || v == null ? null : Number(v))
 
 export default function Team() {
-  const { org } = useApp()
+  const { org, profile } = useApp()
   const q = useOrgData(org.id)
   const [dialog, setDialog] = useState(null)
   if (q.error) return <LoadError error={q.error} retry={q.refetch} />
   if (!q.data) return <Spinner />
   const { members, roles, defaults } = q.data
+  const missing = members.filter(m => m.id !== profile.id && !defaults.some(x => x.user_id === m.id))
   const person = dialog?.person && members.find(m => m.id === dialog.person)
 
   return (
@@ -29,6 +31,11 @@ export default function Team() {
         </div>
       </div>
 
+      {missing.length > 0 && (
+        <div className="note note-warn missing" style={{ marginBottom: 16 }}>
+          <span className="grow">{t('missing.title', { count: missing.length })}</span><RemindButton />
+        </div>
+      )}
       <div className="card card-flush list">
         {members.map(m => {
           const hasUsual = defaults.some(x => x.user_id === m.id)
@@ -51,9 +58,9 @@ export default function Team() {
           )
         })}
       </div>
-      {members.length === 1 && <div className="note" style={{ marginTop: 16 }}>{t('team.justYou', { code: <b>{q.data.org.join_code}</b> })}</div>}
+      {members.length === 1 && <div className="note" style={{ marginTop: 16 }}>{t('team.justYou')}</div>}
 
-      {dialog?.invite && <Dialog title={t('team.invite')} subtitle={t('team.inviteLead')} onClose={() => setDialog(null)}><InviteCode code={q.data.org.join_code} /></Dialog>}
+      {dialog?.invite && <Dialog title={t('team.invite')} subtitle={t('team.inviteLead')} width={520} onClose={() => setDialog(null)}><InviteTeam org={q.data.org} canReset /></Dialog>}
       {dialog?.roles && <RolesDialog orgId={org.id} roles={roles} onClose={() => setDialog(null)} />}
       {person && <PersonDialog key={person.id} orgId={org.id} person={person} data={q.data} onClose={() => setDialog(null)} />}
     </div>

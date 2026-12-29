@@ -71,6 +71,8 @@ export const demoApi = {
   onAuthChange(cb) { listeners.add(cb); return () => listeners.delete(cb) },
   getProfile: u => wait({ id: u.id, name: db.members.find(m => m.id === u.id)?.name, username: u.id, email: u.email }),
   signOut: async () => { window.location.href = '/' },
+  emailLink: () => ({ resetPassword: false, expired: false }),
+  clearInviteCode: () => wait(),
 
   listOrgs: uid => wait([{ id: ORG, name: db.org.name, join_code: db.org.join_code, role: db.members.find(m => m.id === uid)?.role || 'member' }]),
   createOrg: async () => { throw new Error(t('error.demoCreate')) },
@@ -160,6 +162,9 @@ export const demoApi = {
   },
   shiftsBetween: (_o, from, to) => wait(db.shifts.filter(s => s.date >= from && s.date <= to)),
 
+  remindAvailability: (_o, weekStart) => wait({
+    sent: db.members.filter(m => m.id !== db.me && !db.defaults.some(r => r.user_id === m.id) && !db.weekRows.some(r => r.user_id === m.id && r.week_start === weekStart)).length,
+  }),
   saveUsualWeek: (_o, uid, rows) => { db.defaults = db.defaults.filter(r => r.user_id !== uid).concat(rows.map(r => ({ ...r, id: id(), organization_id: ORG, user_id: uid }))); return wait() },
   saveWeekAvailability: (_o, uid, weekStart, rows) => {
     db.weekRows = db.weekRows.filter(r => !(r.user_id === uid && r.week_start === weekStart))

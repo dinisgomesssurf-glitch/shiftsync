@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
 import { addDaysISO, dayLong, fmtDayMonth, fmtWeekRange, hhmm, weekLabel, weekStartOf } from '../lib/dates'
+import { NEVER } from '../lib/engineAdapter'
 import { t } from '../i18n'
 import { Button, LoadError, Segmented, Select, Spinner } from '../ui/kit'
 
 const ANY = { on: true, any: true, start: '09:00', end: '17:00' }
 const OFF = { on: false, any: true, start: '09:00', end: '17:00' }
 const isAny = r => hhmm(r.start_time) === '00:00' && hhmm(r.end_time) === '00:00'
-const fromRow = r => (r ? (isAny(r) ? { ...ANY } : { on: true, any: false, start: hhmm(r.start_time), end: hhmm(r.end_time) }) : { ...OFF })
+const fromRow = r => (r && hhmm(r.start_time) !== NEVER ? (isAny(r) ? { ...ANY } : { on: true, any: false, start: hhmm(r.start_time), end: hhmm(r.end_time) }) : { ...OFF })
 const toTimes = d => (d.any ? { start_time: '00:00', end_time: '00:00' } : { start_time: d.start, end_time: d.end })
 
 export default function MyAvailability() {
@@ -62,7 +63,9 @@ function UsualWeek({ orgId, userId, rows }) {
   const initial = useMemo(() => (rows.length ? [0, 1, 2, 3, 4, 5, 6].map(i => fromRow(rows.find(r => r.weekday === i))) : Array.from({ length: 7 }, () => ({ ...ANY }))), [rows])
   const [days, setDays] = useState(initial)
   const dirty = !rows.length || JSON.stringify(days) !== JSON.stringify(initial)
-  const save = () => act(() => api.saveUsualWeek(orgId, userId, days.flatMap((d, i) => (d.on ? [{ weekday: i, ...toTimes(d) }] : []))), { done: t('avail.usualSaved'), refresh: ['org'] })
+  const save = () => act(() => api.saveUsualWeek(orgId, userId, days.some(d => d.on)
+    ? days.flatMap((d, i) => (d.on ? [{ weekday: i, ...toTimes(d) }] : []))
+    : [{ weekday: 0, start_time: NEVER, end_time: NEVER }]), { done: t('avail.usualSaved'), refresh: ['org'] })
   return (
     <div className="stack">
       {!rows.length && <div className="note note-warn">{t('avail.notSet')}</div>}

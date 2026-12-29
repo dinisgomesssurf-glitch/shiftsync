@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runGenerator, checkWeek, toSavePayload, toEngineRules, effectiveAvailability, openSlots, candidatesFor, toEngineShifts, withPeopleWhoLeft } from '../engineAdapter'
+import { NEVER, runGenerator, checkWeek, toSavePayload, toEngineRules, effectiveAvailability, openSlots, candidatesFor, toEngineShifts, withPeopleWhoLeft } from '../engineAdapter'
 
 // Rows shaped exactly like the database returns them.
 const org = { id: 'o1', jurisdiction: 'CA-QC', generation_preset: 'balanced', labor_budget: null, min_staff_while_open: 1, rule_overrides: {}, assume_available: true }
@@ -28,6 +28,13 @@ describe('availability: week changes beat the usual week, which beats "assume fr
     expect(a.windows.filter(w => w.memberId === 'u1')).toEqual([{ memberId: 'u1', date: '2026-11-16', start: '08:00', end: '14:00' }])
     expect(a.windows.filter(w => w.memberId === 'u2')).toHaveLength(1)
     expect(a.windows.filter(w => w.memberId === 'u3')).toHaveLength(7)
+  })
+  it('counts "I can never work" as an answer, not as free any time', () => {
+    const never = [{ user_id: 'u3', weekday: 0, start_time: NEVER, end_time: NEVER }]
+    const a = effectiveAvailability({ members, weekRows: [], defaults: never, weekStart, assumeAvailable: true })
+    expect(a.source.u3).toBe('usual')
+    expect(a.windows.some(w => w.memberId === 'u3')).toBe(false)
+    expect(runGenerator({ ...ctx, weekRows: [], defaults: never }).result.shifts.some(s => s.memberId === 'u3')).toBe(false)
   })
   it('leaves people out when the business does not assume availability', () => {
     const a = effectiveAvailability({ members, weekRows, defaults, weekStart, assumeAvailable: false })
