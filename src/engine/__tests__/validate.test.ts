@@ -114,6 +114,24 @@ describe('small café, Lisbon (synthetic, clean)', () => {
     expect(approved[0].params?.pending).toBe(0)
   })
 
+  it('time off for part of a day only blocks shifts that touch those hours', () => {
+    const offFor = (date: string, start: string, end: string, status?: 'pending') => (s: Shift) =>
+      validateSchedule({ ...smallCafeLisbon, shifts: [s], timeOff: [{ memberId: 'rui', startDate: date, endDate: date, start, end, status }] })
+        .violations.filter(v => v.code === 'time_off')
+    const shift = (date: string, start: string, end: string): Shift => ({ id: 'x', memberId: 'rui', date, start, end })
+    const morning = offFor('2026-06-03', '09:00', '12:00')
+    expect(morning(shift('2026-06-03', '12:00', '18:00'))).toEqual([])
+    expect(morning(shift('2026-06-04', '09:00', '12:00'))).toEqual([])
+    const hit = morning(shift('2026-06-03', '11:00', '15:00'))
+    expect(hit).toHaveLength(1)
+    expect(hit[0].params).toMatchObject({ date: '2026-06-03', start: '09:00', end: '12:00', pending: 0 })
+    expect(offFor('2026-06-03', '09:00', '12:00', 'pending')(shift('2026-06-03', '11:00', '15:00'))[0].params?.pending).toBe(1)
+    // The night shift before runs into it, and an evening off lasts until midnight.
+    expect(offFor('2026-06-04', '00:00', '02:00')(shift('2026-06-03', '20:00', '01:00'))).toHaveLength(1)
+    expect(offFor('2026-06-03', '18:00', '24:00')(shift('2026-06-03', '20:00', '01:00'))).toHaveLength(1)
+    expect(offFor('2026-06-03', '18:00', '24:00')(shift('2026-06-04', '00:00', '04:00'))).toEqual([])
+  })
+
   it('catches daily, weekly and weekly-rest limits', () => {
     const base = smallCafeLisbon
     const long: Shift[] = ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05', '2026-06-06', '2026-06-07']

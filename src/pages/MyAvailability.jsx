@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
-import { addDaysISO, dayLong, fmtDayMonth, fmtWeekRange, hhmm, weekLabel, weekStartOf } from '../lib/dates'
+import { addDaysISO, dayLong, fmtDayMonth, fmtWeekRange, hhmm, quarterHours, weekLabel, weekStartOf } from '../lib/dates'
 import { NEVER } from '../lib/engineAdapter'
 import { t } from '../i18n'
-import { Button, LoadError, Segmented, Select, Spinner } from '../ui/kit'
+import { Button, LoadError, Segmented, Select, Spinner, TimeSelect } from '../ui/kit'
 
 const ANY = { on: true, any: true, start: '09:00', end: '17:00' }
 const OFF = { on: false, any: true, start: '09:00', end: '17:00' }
@@ -34,7 +34,11 @@ export default function MyAvailability() {
 }
 
 function DayRows({ days, onChange, dates }) {
-  const set = (i, patch) => onChange(days.map((d, j) => (j === i ? { ...d, ...patch } : d)))
+  const [last, setLast] = useState(null) // the day just changed offers to copy itself to the others
+  const set = (i, patch) => { setLast(i); onChange(days.map((d, j) => (j === i ? { ...d, ...patch } : d))) }
+  const same = (a, b) => a.on === b.on && (!a.on || (a.any === b.any && (a.any || (a.start === b.start && a.end === b.end))))
+  const copy = (i, to) => onChange(days.map((d, j) => (j < to ? { ...days[i] } : d)))
+  const differs = (i, to) => days.some((d, j) => j < to && !same(d, days[i]))
   return (
     <div className="card card-flush list">
       {days.map((d, i) => (
@@ -46,9 +50,15 @@ function DayRows({ days, onChange, dates }) {
               options={[['off', t('avail.cantWork')], ['any', t('avail.any')], ['set', t('avail.between')]]} />
             {d.on && !d.any && (
               <div className="times">
-                <input className="input" type="time" step="900" aria-label={t('avail.from', { day: dayLong(i) })} value={d.start} onChange={e => e.target.value && set(i, { start: e.target.value })} />
+                <TimeSelect aria-label={t('avail.from', { day: dayLong(i) })} value={d.start} onChange={start => set(i, start === d.end ? { start, end: quarterHours(start)[3] } : { start })} />
                 <span className="muted">{t('avail.and')}</span>
-                <input className="input" type="time" step="900" aria-label={t('avail.until', { day: dayLong(i) })} value={d.end} onChange={e => e.target.value && set(i, { end: e.target.value })} />
+                <TimeSelect aria-label={t('avail.until', { day: dayLong(i) })} value={d.end} after={d.start} onChange={end => set(i, { end })} />
+              </div>
+            )}
+            {last === i && d.on && differs(i, 7) && (
+              <div className="same-as">
+                {i < 5 && differs(i, 5) && <Button size="sm" icon="copy" onClick={() => copy(i, 5)}>{t('avail.sameWeekdays')}</Button>}
+                <Button size="sm" icon="copy" onClick={() => copy(i, 7)}>{t('avail.sameEvery')}</Button>
               </div>
             )}
           </div>

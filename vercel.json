@@ -1,1 +1,7 @@
-{ "rewrites": [{ "source": "/((?!assets/|favicon|icon-|manifest).*)", "destination": "/index.html" }] }
+{
+  "functions": { "api/calendar.js": { "includeFiles": ".env" } },
+  "rewrites": [
+    { "source": "/calendar/:token", "destination": "/api/calendar?token=:token" },
+    { "source": "/((?!api/|assets/|favicon|icon-|manifest).*)", "destination": "/index.html" }
+  ]
+}

@@ -2,6 +2,7 @@
 // Nothing is saved: reloading the page resets it. It lets anyone try the app
 // without an account, and lets us check screens without touching real data.
 import { addDaysISO, weekStartOf } from '../lib/dates'
+import { runGenerator, toSavePayload } from '../lib/engineAdapter'
 import { t } from '../i18n'
 
 let seq = 1000
@@ -47,15 +48,28 @@ db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: a
   ...[0, 2, 6].map(d => ({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: addDaysISO(weekStartOf(), 7), day_index: d, is_available: true, start_time: '11:00', end_time: '18:30' })))
 
 // Some time off to look at: Léo is waiting for an answer, Noah is already approved,
-// and Zoé (the staff view) has asked for a day further out.
+// Emma has an exam on a Friday morning, and Zoé (the staff view) has asked for days further out.
 {
   const next = addDaysISO(weekStartOf(), 7), later = addDaysISO(weekStartOf(), 21)
   const made = addDaysISO(weekStartOf(), -2) + 'T10:00:00Z'
   db.timeOff.push(
     { id: id(), organization_id: ORG, user_id: 'leo', start_date: addDaysISO(next, 2), end_date: addDaysISO(next, 3), reason: 'Family visit', status: 'pending', decided_by: null, decided_at: null, created_at: made },
     { id: id(), organization_id: ORG, user_id: 'noah', start_date: addDaysISO(next, 5), end_date: addDaysISO(next, 5), reason: null, status: 'approved', decided_by: 'maya', decided_at: made, created_at: made },
+    { id: id(), organization_id: ORG, user_id: 'emma', start_date: addDaysISO(next, 4), end_date: addDaysISO(next, 4), start_time: '08:00', end_time: '12:00', reason: 'Exam', status: 'approved', decided_by: 'maya', decided_at: made, created_at: made },
     { id: id(), organization_id: ORG, user_id: 'zoe', start_date: addDaysISO(later, 4), end_date: addDaysISO(later, 6), reason: 'Long weekend away', status: 'pending', decided_by: null, decided_at: null, created_at: made },
   )
+}
+// Last week was planned and published, so there is something to look back at and copy.
+// Built the first time a week is opened, not on load: the real app imports this file too.
+let seeded = false
+function seedLastWeek() {
+  if (seeded) return
+  seeded = true
+  const weekStart = addDaysISO(weekStartOf(), -7)
+  const { result } = runGenerator({ ...db, weekRows: [], timeOff: [], weekStart, seed: 7 })
+  const schedule = { id: id(), organization_id: ORG, kind: 'week', period_start: weekStart, period_end: addDaysISO(weekStart, 6), published: true, version: 2 }
+  db.schedules.push(schedule)
+  db.shifts.push(...toSavePayload(result.shifts).map(s => ({ ...s, id: id(), schedule_id: schedule.id })))
 }
 const isAdmin = () => db.members.find(m => m.id === db.me)?.role === 'admin'
 
@@ -76,6 +90,7 @@ export const demoApi = {
 
   listOrgs: uid => wait([{ id: ORG, name: db.org.name, join_code: db.org.join_code, role: db.members.find(m => m.id === uid)?.role || 'member' }]),
   createOrg: async () => { throw new Error(t('error.demoCreate')) },
+  calendarLink: async () => null, // there is nothing real to link to
   joinOrg: async () => { throw new Error(t('error.demoJoin')) },
   updateOrg: (_id, patch) => { Object.assign(db.org, patch); return wait(db.org) },
   deleteOrg: async () => { throw new Error(t('error.demoOff')) },
@@ -83,6 +98,7 @@ export const demoApi = {
 
   getOrg: () => wait({ org: db.org, members: db.members, roles: db.roles, templates: db.templates, rules: db.rules, hours: db.hours, hoursSet: true, timeOff: isAdmin() ? db.timeOff : db.timeOff.filter(t => t.user_id === db.me), defaults: db.defaults }),
   getWeek(_o, weekStart) {
+    seedLastWeek()
     const schedule = db.schedules.find(s => s.period_start === weekStart) || null
     return wait({
       schedule, shifts: schedule ? db.shifts.filter(s => s.schedule_id === schedule.id) : [],
@@ -91,6 +107,11 @@ export const demoApi = {
     })
   },
   historyHours: () => wait({}),
+  lastPlannedWeek: (_o, weekStart) => {
+    seedLastWeek()
+    const last = db.shifts.filter(s => s.user_id && s.date < weekStart).reduce((a, s) => (s.date > a ? s.date : a), '')
+    return wait(last ? weekStartOf(last) : null)
+  },
 
   ensureWeek(_o, weekStart) {
     let s = db.schedules.find(x => x.period_start === weekStart)
@@ -125,7 +146,7 @@ export const demoApi = {
   deleteRule: rid => { db.rules = db.rules.filter(r => r.id !== rid); return wait() },
 
   requestTimeOff: (_o, uid, d) => {
-    const r = { id: id(), organization_id: ORG, user_id: uid, start_date: d.start_date, end_date: d.end_date, reason: d.reason || null, status: 'pending', decided_by: null, decided_at: null, created_at: new Date().toISOString() }
+    const r = { id: id(), organization_id: ORG, user_id: uid, start_date: d.start_date, end_date: d.end_date, start_time: d.start_time || null, end_time: d.end_time || null, reason: d.reason || null, status: 'pending', decided_by: null, decided_at: null, created_at: new Date().toISOString() }
     db.timeOff.push(r); return wait(r)
   },
   decideTimeOff: (tid, status, by) => { const r = db.timeOff.find(t => t.id === tid); Object.assign(r, { status, decided_by: by, decided_at: new Date().toISOString() }); return wait(r) },

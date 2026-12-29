@@ -8,7 +8,8 @@ const has = (key) => t(key) !== key
 /** One rule problem in a week, e.g. "Maya gets only 9h of rest between…". */
 export function violationText(v) {
   const p = v?.params
-  const key = v?.code === 'time_off' && v?.params?.pending ? 'violation.time_off_pending' : `violation.${v?.code}`
+  let key = `violation.${v?.code}`
+  if (v?.code === 'time_off') key += (p?.start ? '_part' : '') + (p?.pending ? '_pending' : '')
   if (!p || !has(key)) return v?.message || ''
   const minutes = p.minutes ?? p.gapMinutes ?? p.longestRestMinutes
   const limit = p.limit ?? p.required
@@ -41,7 +42,8 @@ export function unfilledText(entry) {
     ...Object.entries(b.counts || {}).filter(([, n]) => n > 0).map(([code, count]) => t(`why.${code}`, { count })),
     ...(b.blocked || []).map(({ name, code }) => {
       const lim = b.limits?.[LIMIT_FOR[code]]
-      return t(`why.${code}`, { name, limit: lim != null ? fmtNumber(lim) : '' })
+      // unavailable / time_off / missing_role count people above; about one person they need their own words.
+      return t(has(`why.${code}Person`) ? `why.${code}Person` : `why.${code}`, { name, limit: lim != null ? fmtNumber(lim) : '' })
     }),
   ]
   const text = parts.length ? parts.join('; ') : t('why.nobody')

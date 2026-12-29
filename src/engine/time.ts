@@ -65,6 +65,13 @@ export function shiftInterval(s: Pick<Shift, 'date' | 'start' | 'end'>, periodSt
   return { s: s0, e: s0 + shiftSpan(s) }
 }
 
+/** The hours off for part-day time off, in minutes from periodStart 00:00. null for whole days. */
+export function hoursOff(t: { startDate: ISODate; start?: HHMM; end?: HHMM }, periodStart: ISODate): Interval | null {
+  if (!t.start || !t.end) return null
+  const day = daysBetween(periodStart, t.startDate) * DAY_MIN
+  return { s: day + toMinutes(t.start), e: day + toMinutes(t.end) }
+}
+
 export function overlaps(a: Interval, b: Interval): boolean {
   return a.s < b.e && b.s < a.e
 }

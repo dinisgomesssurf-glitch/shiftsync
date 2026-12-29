@@ -1,7 +1,7 @@
 // Turns database rows into engine input, and engine output back into rows.
 // The engine itself knows nothing about Supabase or React.
-import { getRulePack, withOverrides, generate, validateSchedule, RULE_PACKS, requiredBreakMinutes } from '../engine'
-import { addDaysISO, hhmm, spanMinutes } from './dates'
+import { getRulePack, withOverrides, generate, validateSchedule, RULE_PACKS, PERSONAL_RULES, requiredBreakMinutes } from '../engine'
+import { addDaysISO, hasStarted, hhmm, nowLocal, parseISO, spanMinutes } from './dates'
 
 export { RULE_PACKS }
 
@@ -91,7 +91,7 @@ function baseInput({ org, members, templates, weekRows, defaults, timeOff, rules
     availability: windows,
     checkAvailability: true,
     // Time off blocks scheduling unless it was declined: a request still waiting counts too.
-    timeOff: (timeOff || []).filter(t => t.status !== 'rejected').map(t => ({ memberId: t.user_id, startDate: t.start_date, endDate: t.end_date, status: t.status === 'pending' ? 'pending' : 'approved' })),
+    timeOff: (timeOff || []).filter(t => t.status !== 'rejected').map(t => ({ memberId: t.user_id, startDate: t.start_date, endDate: t.end_date, ...(t.start_time ? { start: t.start_time, end: t.end_time } : {}), status: t.status === 'pending' ? 'pending' : 'approved' })),
     openingHours: (hours || []).map((d, i) => ({ weekday: i, open: hhmm(d.open_time), close: hhmm(d.close_time) })).filter(d => d.open !== d.close),
     minStaffWhileOpen: org?.min_staff_while_open || 0,
     rules: toEngineRules(rules),
@@ -107,9 +107,57 @@ export function runGenerator(ctx) {
     laborBudget: ctx.org?.labor_budget != null ? Number(ctx.org.labor_budget) : null,
     historyHours: ctx.historyHours || {},
     seed: ctx.seed ?? 1,
+    notBefore: ctx.notBefore || null,
   }
   const result = generate(input)
   return { input, result, durationMs: Math.round(performance.now() - t0) }
+}
+
+/**
+ * Copies another week's shifts into this one. Each person keeps the shifts they can
+ * still do; the rest are left out, with the reason, so they show up as open shifts.
+ * Trial shifts are one-offs, so they are not copied. Meant for a week with no shifts yet.
+ */
+export function copyWeek(ctx, fromShifts, fromWeekStart, now = nowLocal()) {
+  const base = baseInput(ctx)
+  const names = new Map(ctx.members.map(m => [m.id, m.name]))
+  const days = Math.round((parseISO(ctx.weekStart) - parseISO(fromWeekStart)) / 86400000)
+  const moved = toEngineShifts(fromShifts)
+    .filter(s => s.memberId && s.kind !== 'trial')
+    .map(s => ({ ...s, id: `copy-${s.id}`, date: addDaysISO(s.date, days), locked: false, breakMinutes: Math.max(s.breakMinutes, breakFor(ctx.org, s.start, s.end)) }))
+    .filter(s => !hasStarted(s.date, s.start, now))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+  const shifts = [], left = []
+  for (const s of moved) {
+    const code = !names.has(s.memberId) ? 'left_team'
+      : validateSchedule({ ...base, shifts: [...shifts, s] }).violations.find(v => PERSONAL_RULES.has(v.code) && v.shiftIds.includes(s.id))?.code
+    if (code) left.push({ shift: s, name: names.get(s.memberId) || '', code })
+    else shifts.push(s)
+  }
+  return { shifts, left, limits: base.rulePack }
+}
+
+/** What copyWeek left out, in the shape of a generator report, so open shifts can say why. */
+export function copyReport({ left, limits }) {
+  const bySlot = new Map()
+  for (const { shift: s, name, code } of left) {
+    const key = `${s.date}|${s.start}|${s.end}`
+    if (!bySlot.has(key)) bySlot.set(key, { slot: { date: s.date, start: s.start, end: s.end, roleId: s.roleId }, breakdown: { counts: {}, blocked: [], limits: {
+      minRestHours: limits.minRestHours, maxDailyHours: limits.maxDailyHours, maxWeeklyHours: limits.maxWeeklyHours, weeklyRestHours: limits.weeklyRestHours } } })
+    bySlot.get(key).breakdown.blocked.push({ name, code })
+  }
+  return { unfilled: [...bySlot.values()] }
+}
+
+// Rules about a whole week; the rest are about one day.
+const WEEK_RULES = new Set(['max_weekly_hours', 'contract_max_hours', 'max_shifts_week', 'weekly_rest'])
+/** Is a rule problem still worth showing, or is it about something that's already over? */
+export function stillMatters(v, now = nowLocal()) {
+  const p = v.params || {}
+  if (WEEK_RULES.has(v.code)) return addDaysISO(p.date, 6) >= now.date
+  const day = p.date2 || p.date
+  if (!day || day > now.date) return true
+  return day === now.date && !(p.start && p.end > p.start && p.end <= now.time)
 }
 
 /** Rule check of a week as it stands (after manual edits too). */

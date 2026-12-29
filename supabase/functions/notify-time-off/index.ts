@@ -25,8 +25,8 @@ const TEXT = {
   en: {
     intl: 'en-GB',
     approvedHead: 'Time off approved', declinedHead: 'Time off declined',
-    approved: (r: string) => `Your manager approved your time off for <strong>${r}</strong>. You won’t be put on shifts those days.`,
-    declined: (r: string) => `Your manager declined your time off for <strong>${r}</strong>. You could be put on shifts those days. If you have questions, talk to your manager.`,
+    approved: (r: string) => `Your manager approved your time off for <strong>${r}</strong>. You won’t be put on shifts then.`,
+    declined: (r: string) => `Your manager declined your time off for <strong>${r}</strong>. You could be put on shifts then. If you have questions, talk to your manager.`,
     hi: (n: string) => `Hi ${n},`, cta: 'See your time off',
     footer: (o: string) => `You’re receiving this because you asked for time off at ${o} on ShiftSync.`,
     yourBusiness: 'your business', there: 'there',
@@ -34,17 +34,25 @@ const TEXT = {
   'fr-CA': {
     intl: 'fr-CA',
     approvedHead: 'Congé approuvé', declinedHead: 'Congé refusé',
-    approved: (r: string) => `Votre gestionnaire a approuvé votre congé pour <strong>${r}</strong>. Vous ne serez pas mis·e à l’horaire ces jours-là.`,
-    declined: (r: string) => `Votre gestionnaire a refusé votre congé pour <strong>${r}</strong>. Vous pourriez être mis·e à l’horaire ces jours-là. Si vous avez des questions, parlez-en à votre gestionnaire.`,
+    approved: (r: string) => `Votre gestionnaire a approuvé votre congé pour <strong>${r}</strong>. Vous ne serez pas mis·e à l’horaire à ce moment-là.`,
+    declined: (r: string) => `Votre gestionnaire a refusé votre congé pour <strong>${r}</strong>. Vous pourriez être mis·e à l’horaire à ce moment-là. Si vous avez des questions, parlez-en à votre gestionnaire.`,
     hi: (n: string) => `Bonjour ${n},`, cta: 'Voir vos congés',
     footer: (o: string) => `Vous recevez ce courriel parce que vous avez demandé un congé chez ${o} sur ShiftSync.`,
     yourBusiness: 'votre commerce', there: '',
   },
 }
 
-function fmtRange(start: string, end: string, lang: Lang) {
+// "14:30" in English, "14 h 30" in French. 24:00 is the end of the day.
+function fmtTime(time: string, lang: Lang) {
+  const [h, m] = (time === '24:00' ? '00:00' : time).split(':')
+  return lang === 'fr-CA' ? `${Number(h)}\u00a0h${m === '00' ? '' : `\u00a0${m}`}` : `${h}:${m}`
+}
+
+// startTime and endTime are only set when the request is for part of one day.
+function fmtRange(start: string, end: string, lang: Lang, startTime?: string | null, endTime?: string | null) {
   const f = (iso: string) => new Date(iso + 'T00:00:00Z')
     .toLocaleDateString(TEXT[lang].intl, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  if (startTime && endTime) return `${f(start)}, ${fmtTime(startTime, lang)} – ${fmtTime(endTime, lang)}`
   return start === end ? f(start) : `${f(start)} – ${f(end)}`
 }
 
@@ -92,7 +100,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(SUPA_URL, SUPA_SERVICE_ROLE, { auth: { persistSession: false } })
   const { data: t, error } = await admin.from('time_off')
-    .select('id, organization_id, user_id, start_date, end_date, status, decided_at, organizations:organization_id(name), profiles:user_id(name)')
+    .select('id, organization_id, user_id, start_date, end_date, start_time, end_time, status, decided_at, organizations:organization_id(name), profiles:user_id(name)')
     .eq('id', body.time_off_id).single()
   if (error || !t) return json({ error: 'request not found' }, 404)
 
@@ -117,7 +125,7 @@ Deno.serve(async (req) => {
   const orgName = row.organizations?.name || tx.yourBusiness
   const firstName = (row.profiles?.name || tx.there).split(' ')[0]
   const approved = t.status === 'approved'
-  const range = fmtRange(t.start_date, t.end_date, lang)
+  const range = fmtRange(t.start_date, t.end_date, lang, t.start_time, t.end_time)
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${RESEND_API_KEY}` },

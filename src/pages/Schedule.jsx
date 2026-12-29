@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
-import { checkWeek, effectiveAvailability, openSlots, runGenerator, toEngineShifts, toSavePayload } from '../lib/engineAdapter'
-import { addDaysISO, dayShort, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekRelative, weekStartOf } from '../lib/dates'
+import { api, useAct, useApp, useLastPlannedWeek, useOrgData, useWeek } from '../data/hooks'
+import { checkWeek, copyReport, copyWeek, effectiveAvailability, openSlots, runGenerator, stillMatters, toEngineShifts, toSavePayload } from '../lib/engineAdapter'
+import { sameWeek } from '../lib/undo'
+import { addDaysISO, dayShort, fmtHours, fmtWeekRange, hasStarted, isISODate, nowLocal, parseISO, spanMinutes, timeRange, todayISO, weekLabel, weekRelative, weekStartOf } from '../lib/dates'
 import { fmtList, fmtMoney, getLocale, t } from '../i18n'
 import { unfilledText, violationText } from '../i18n/engineText'
 import { pendingInWeek, fmtRange } from '../lib/timeOff'
@@ -11,6 +12,7 @@ import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
 import WeekGrid from './schedule/WeekGrid'
 import { AssignDialog, ShiftDialog } from './schedule/ShiftDialogs'
+import ShareDialog from './schedule/ShareDialog'
 import MissingAvailability, { RemindButton } from './schedule/MissingAvailability'
 
 export default function Schedule() {
@@ -22,6 +24,7 @@ export default function Schedule() {
   const weekStart = weekStartOf(isISODate(week) ? week : undefined)
   const orgQ = useOrgData(org.id)
   const weekQ = useWeek(org.id, weekStart)
+  const lastPlannedQ = useLastPlannedWeek(org.id, weekStart, weekQ.data?.shifts.length === 0)
   const [dialog, setDialog] = useState(null)
   const [building, setBuilding] = useState(false)
   const [showAll, setShowAll] = useState(false)
@@ -34,10 +37,11 @@ export default function Schedule() {
   const view = useMemo(() => {
     if (!ctx) return null
     const shifts = w.shifts
+    const now = nowLocal() // what already happened can't be filled or fixed, so it isn't listed
     const avail = effectiveAvailability({ members: ctx.members, weekRows: ctx.weekRows, defaults: ctx.defaults, weekStart, assumeAvailable: ctx.org.assume_available !== false })
-    const open = shifts.length ? openSlots(ctx.templates, shifts, weekStart) : []
+    const open = shifts.length ? openSlots(ctx.templates, shifts, weekStart).filter(o => !hasStarted(o.date, o.start, now)) : []
     let violations = []
-    try { violations = shifts.length ? checkWeek(ctx, shifts) : [] } catch (e) { console.error(e) }
+    try { violations = shifts.length ? checkWeek(ctx, shifts).filter(v => stillMatters(v, now)) : [] } catch (e) { console.error(e) }
     const flagged = new Set(violations.filter(v => v.code !== 'below_min_staff').flatMap(v => v.shiftIds))
     return { shifts, avail, open, violations, flagged }
   }, [ctx, w, weekStart])
@@ -51,24 +55,67 @@ export default function Schedule() {
   const hasShifts = shifts.length > 0
   const requiredOpen = open.filter(o => o.required)
   const go = n => navigate(`/schedule/${addDaysISO(weekStart, n * 7)}`)
+  const relative = weekRelative(weekStart)
+  const over = todayISO() > addDaysISO(weekStart, 6)
+  const underWay = relative === 'this' && todayISO() > weekStart
+  const copyFrom = lastPlannedQ.data
   const getScheduleId = async () => schedule?.id || (await api.ensureWeek(org.id, weekStart)).id
 
-  async function build(mode) {
+  /**
+   * Replaces the whole week. make(sched, shiftRows) returns { shifts (engine shifts), run (log row), done (message) }.
+   * The message has an Undo button that puts the old shifts back, unless the week was changed since.
+   */
+  async function replaceWeek(make) {
     setBuilding(true)
     await act(async () => {
-      const [sched, historyHours] = await Promise.all([api.ensureWeek(org.id, weekStart), api.historyHours(org.id, weekStart)])
-      const existing = toEngineShifts(shifts).filter(s => s.memberId)
-      const kept = existing.filter(s => mode === 'gaps' || s.locked)
-      const wasLocked = new Set(existing.filter(s => s.locked).map(s => s.id))
-      const { result, durationMs } = runGenerator({ ...ctx, lockedShifts: kept.map(s => ({ ...s, locked: true })), historyHours, seed: (sched.version || 1) * 7919 })
-      await api.saveSchedule(sched.id, toSavePayload(result.shifts.map(s => ({ ...s, locked: wasLocked.has(s.id) }))), sched.version)
-      const report = { preset: ctx.org.generation_preset, score: result.score, members: result.members, unfilled: result.unfilled.map(u => ({ slot: u.slot, summary: u.summary, breakdown: u.breakdown })) }
-      await api.logRun({ schedule_id: sched.id, engine_version: result.engineVersion, seed: result.seed, score: result.score.total, duration_ms: durationMs, created_by: profile.id, result: { iterations: result.iterations }, explanations: report })
-      const gaps = result.unfilled.filter(u => u.slot.mandatory).length
-      toast(gaps ? t('schedule.builtGaps', { count: gaps }) : t('schedule.builtAll'))
-    }, { refresh: ['week'] })
+      const before = await api.getWeek(org.id, weekStart) // fresh, so nobody's edit from a minute ago is lost
+      const sched = before.schedule || await api.ensureWeek(org.id, weekStart)
+      const { shifts: next, run, done } = await make(sched, before.shifts)
+      const saved = toSavePayload(next)
+      const version = await api.saveSchedule(sched.id, saved, sched.version)
+      if (run) await api.logRun({ schedule_id: sched.id, created_by: profile.id, ...run })
+      return { sched, version, saved, done, old: toSavePayload(toEngineShifts(before.shifts)), oldReport: before.report }
+    }, {
+      refresh: ['week'],
+      done: r => r.done,
+      undo: async r => {
+        const now = await api.getWeek(org.id, weekStart)
+        if (now.schedule?.version !== r.version || !sameWeek(toSavePayload(toEngineShifts(now.shifts)), r.saved)) throw new Error('changed_since')
+        await api.saveSchedule(r.sched.id, r.old, r.version)
+        // The reasons shown for open shifts come from the last run, so bring the old ones back too.
+        await api.logRun({ schedule_id: r.sched.id, created_by: profile.id, engine_version: 'undo', explanations: r.oldReport || { unfilled: [] } })
+      },
+    })
     setBuilding(false)
   }
+  const build = mode => replaceWeek(async (sched, rows) => {
+    const historyHours = await api.historyHours(org.id, weekStart)
+    const now = nowLocal()
+    const existing = toEngineShifts(rows).filter(s => s.memberId)
+    const begun = s => hasStarted(s.date, s.start, now)
+    const onTeam = new Set(ctx.members.map(m => m.id))
+    // Shifts that already happened always stay. Later ones stay when pinned or only filling gaps, and if the person is still here.
+    const kept = existing.filter(s => begun(s) || ((mode === 'gaps' || s.locked) && onTeam.has(s.memberId)))
+    const wasLocked = new Set(existing.filter(s => s.locked).map(s => s.id))
+    const { result, durationMs } = runGenerator({ ...ctx, lockedShifts: kept.map(s => ({ ...s, locked: true })), historyHours, seed: (sched.version || 1) * 7919, notBefore: now })
+    const report = { preset: ctx.org.generation_preset, score: result.score, members: result.members, unfilled: result.unfilled.map(u => ({ slot: u.slot, summary: u.summary, breakdown: u.breakdown })) }
+    const gaps = result.unfilled.filter(u => u.slot.mandatory).length
+    return {
+      shifts: result.shifts.map(s => ({ ...s, locked: wasLocked.has(s.id) })),
+      run: { engine_version: result.engineVersion, seed: result.seed, score: result.score.total, duration_ms: durationMs, result: { iterations: result.iterations }, explanations: report },
+      done: gaps ? t('schedule.builtGaps', { count: gaps }) : result.shifts.length ? t('schedule.builtAll') : t('schedule.nothingLeft'),
+    }
+  })
+  const copyLast = () => replaceWeek(async () => {
+    const from = await api.getWeek(org.id, copyFrom)
+    const copy = copyWeek(ctx, from.shifts, copyFrom)
+    return {
+      shifts: copy.shifts,
+      run: { engine_version: 'copy', result: { from: copyFrom, copied: copy.shifts.length, left: copy.left.length }, explanations: copyReport(copy) },
+      done: (copy.shifts.length ? t('schedule.copied', { count: copy.shifts.length }) : t('schedule.copiedNone')) + (copy.left.length ? ' ' + t('schedule.copiedLeft', { count: copy.left.length }) : ''),
+    }
+  })
+  const clear = () => replaceWeek(async () => ({ shifts: [], done: t('schedule.cleared') }))
   async function publish() {
     const ok = await act(() => api.setPublished(schedule.id, true), { refresh: ['week'] })
     if (!ok) return
@@ -116,15 +163,17 @@ export default function Schedule() {
         </div>
         {hasShifts && (
           <div className="row">
+            <IconButton icon="print" className="desk-only" label={t('schedule.printShare')} outlined onClick={() => setDialog({ type: 'share' })} />
             <Menu items={[
-              { label: t('schedule.fillGaps'), icon: 'spark', onClick: () => build('gaps') },
-              { label: t('schedule.rebuildAll'), icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
-              published && 'divider',
+              !over && { label: t('schedule.fillGaps'), icon: 'spark', onClick: () => build('gaps') },
+              !over && { label: t('schedule.rebuildAll'), icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
+              !over && 'divider',
+              { label: t('schedule.printShare'), icon: 'print', onClick: () => setDialog({ type: 'share' }) },
               published && { label: t('schedule.emailAgain'), icon: 'send', onClick: async () => { const r = await api.notify(schedule.id, 'updated', getLocale()); toast(r?.sent ? t('schedule.emailed', { count: r.sent }) : r?.skipped === 'debounce' ? t('schedule.emailedAlready') : t('schedule.noEmails')) } },
               published && { label: t('schedule.unpublish'), onClick: () => act(() => api.setPublished(schedule.id, false), { done: t('schedule.unpublished'), refresh: ['week'] }) },
               'divider',
               { label: t('schedule.clear'), icon: 'trash', danger: true, onClick: () => setDialog({ type: 'clear' }) },
-            ]} trigger={p => <Button {...p} disabled={building}>{building ? t('schedule.building') : t('schedule.rebuild')}<Icon name="down" size={16} /></Button>} />
+            ]} trigger={p => <Button {...p} disabled={building}>{building ? t('schedule.building') : over ? t('common.moreOptions') : t('schedule.rebuild')}<Icon name="down" size={16} /></Button>} />
             {published
               ? <Tag kind="good"><Icon name="check" size={14} />{t('schedule.published')}</Tag>
               : <Button variant="primary" icon="send" onClick={() => (requiredOpen.length ? setDialog({ type: 'publish' }) : publish())}>{t('schedule.publish')}</Button>}
@@ -155,16 +204,25 @@ export default function Schedule() {
             </div>
           )}
           <MissingAvailability people={missing} assumed={assumes} weekStart={weekStart} />
-          <Empty title={t({ this: 'schedule.emptyThis', next: 'schedule.emptyNext', last: 'schedule.emptyLast' }[weekRelative(weekStart)] || 'schedule.emptyOther')}
-            action={<Button variant="primary" size="lg" icon="spark" onClick={() => build('all')} disabled={building}>{building ? t('schedule.building') : missing.length ? t('schedule.buildAnyway') : t('schedule.build')}</Button>}>
-            {t('schedule.emptyLead', { count: d.templates.length })}
+          <Empty title={t({ this: 'schedule.emptyThis', next: 'schedule.emptyNext', last: 'schedule.emptyLast' }[relative] || 'schedule.emptyOther')}
+            action={over ? <Button onClick={() => navigate('/schedule')}>{t('schedule.goThisWeek')}</Button> : (
+              <div className="row-wrap" style={{ justifyContent: 'center' }}>
+                <Button variant="primary" size="lg" icon="spark" onClick={() => build('all')} disabled={building}>{building ? t('schedule.building') : missing.length ? t('schedule.buildAnyway') : t('schedule.build')}</Button>
+                {copyFrom && <Button size="lg" icon="copy" onClick={copyLast} disabled={building}>{copyFrom === addDaysISO(weekStart, -7) ? t('schedule.copyLast') : t('schedule.copyWeek', { dates: fmtWeekRange(copyFrom) })}</Button>}
+                {underWay && <Button size="lg" variant="quiet" onClick={() => go(1)}>{t('schedule.goNextWeek')}</Button>}
+              </div>
+            )}>
+            {over ? t('schedule.emptyOver') : <>
+              {t('schedule.emptyLead', { count: d.templates.length })}
+              {underWay && ' ' + t('schedule.fromToday')}
+            </>}
           </Empty>
         </div>
       ) : (
         <div className="stack-lg">
           <div>
             <div className="stats">
-              <Tag kind={requiredOpen.length ? 'bad' : 'good'}>{requiredOpen.length ? t('schedule.toFill', { count: requiredOpen.length }) : t('schedule.allCovered')}</Tag>
+              <Tag kind={requiredOpen.length ? 'bad' : over ? undefined : 'good'}>{over ? t('schedule.over') : requiredOpen.length ? t('schedule.toFill', { count: requiredOpen.length }) : t('schedule.allCovered')}</Tag>
               <Tag>{cost != null ? t('schedule.hoursCost', { hours: <span className="num">{fmtHours(totalHours)}</span>, amount: fmtMoney(cost, d.org.currency) }) : <span className="num">{fmtHours(totalHours)}</span>}</Tag>
               {!published && <Tag kind="action">{t('schedule.draft')}</Tag>}
             </div>
@@ -194,10 +252,10 @@ export default function Schedule() {
 
       {dialog?.type === 'shift' && <ShiftDialog ctx={ctx} shifts={shifts} shift={dialog.shift} memberId={dialog.memberId} date={dialog.date} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
       {dialog?.type === 'assign' && <AssignDialog ctx={ctx} shifts={shifts} slot={dialog.slot} getScheduleId={getScheduleId} act={act} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'rebuild' && <Confirm title={t('schedule.rebuildTitle')} confirmLabel={t('schedule.rebuildConfirm')} onConfirm={() => build('all')} onClose={() => setDialog(null)}>{t('schedule.rebuildBody')}</Confirm>}
+      {dialog?.type === 'share' && <ShareDialog data={d} weekStart={weekStart} shifts={shifts} open={requiredOpen} published={published} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'rebuild' && <Confirm title={t('schedule.rebuildTitle')} confirmLabel={t('schedule.rebuildConfirm')} onConfirm={() => build('all')} onClose={() => setDialog(null)}>{t('schedule.rebuildBody')}{underWay && ' ' + t('schedule.rebuildPast')}</Confirm>}
       {dialog?.type === 'publish' && <Confirm title={t('schedule.publishGapsTitle', { count: requiredOpen.length })} confirmLabel={t('schedule.publishAnyway')} onConfirm={publish} onClose={() => setDialog(null)}>{t('schedule.publishGapsBody')}</Confirm>}
-      {dialog?.type === 'clear' && <Confirm title={t('schedule.clearTitle')} confirmLabel={t('schedule.clearButton')} onClose={() => setDialog(null)}
-        onConfirm={() => act(() => api.saveSchedule(schedule.id, [], schedule.version), { done: t('schedule.cleared'), refresh: ['week'] })}>{t('schedule.clearBody')}</Confirm>}
+      {dialog?.type === 'clear' && <Confirm title={t('schedule.clearTitle')} confirmLabel={t('schedule.clearButton')} onClose={() => setDialog(null)} onConfirm={clear}>{t('schedule.clearBody')}</Confirm>}
     </div>
   )
 }

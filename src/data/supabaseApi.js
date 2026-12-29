@@ -2,7 +2,7 @@
 // directly; they use the hooks in ./hooks.js, which call these functions.
 // demoApi.js implements the same functions in memory.
 import { emailLink, supabase } from '../lib/supabase'
-import { addDaysISO, toMins } from '../lib/dates'
+import { addDaysISO, toMins, weekStartOf } from '../lib/dates'
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data }
 
@@ -38,6 +38,8 @@ export const supabaseApi = {
     return rows.filter(r => r.organizations).map(r => ({ ...r.organizations, role: r.role }))
   },
   createOrg: async name => must(await supabase.rpc('create_organization', { org_name: name })),
+  /** The token in my calendar link (made the first time). reset: replace it, so the old link stops working. */
+  calendarLink: async (reset = false) => must(await supabase.rpc('calendar_link', { p_reset: reset })),
   joinOrg: async code => must(await supabase.rpc('join_organization_by_code', { code })),
   updateOrg: async (id, patch) => must(await supabase.from('organizations').update(patch).eq('id', id).select().single()),
   deleteOrg: async id => must(await supabase.from('organizations').delete().eq('id', id)),
@@ -86,6 +88,14 @@ export const supabaseApi = {
       shifts = s; report = run?.explanations || null
     }
     return { schedule, shifts, weekRows, report }
+  },
+
+  /** Monday of the latest week before weekStart that has shifts, or null. */
+  async lastPlannedWeek(orgId, weekStart) {
+    const rows = must(await supabase.from('shifts').select('date, schedules!inner(organization_id, kind)')
+      .eq('schedules.organization_id', orgId).eq('schedules.kind', 'week').not('user_id', 'is', null)
+      .lt('date', weekStart).order('date', { ascending: false }).limit(1))
+    return rows.length ? weekStartOf(rows[0].date) : null
   },
 
   async historyHours(orgId, weekStart) {
@@ -147,8 +157,8 @@ export const supabaseApi = {
   // ── Time off ──
   // Staff can only add pending requests for themselves and withdraw them while
   // pending; managers approve, decline or cancel (Row Level Security enforces this).
-  requestTimeOff: async (orgId, userId, { start_date, end_date, reason }) => must(await supabase.from('time_off')
-    .insert({ organization_id: orgId, user_id: userId, start_date, end_date, reason: reason || null, status: 'pending' }).select().single()),
+  requestTimeOff: async (orgId, userId, { start_date, end_date, start_time, end_time, reason }) => must(await supabase.from('time_off')
+    .insert({ organization_id: orgId, user_id: userId, start_date, end_date, ...(start_time ? { start_time, end_time } : {}), reason: reason || null, status: 'pending' }).select().single()),
   decideTimeOff: async (id, status, deciderId) => must(await supabase.from('time_off')
     .update({ status, decided_by: deciderId, decided_at: new Date().toISOString() }).eq('id', id).select().single()),
   /** Emails the person their answer, in lang ('en' | 'fr-CA'). Never throws: the decision is saved either way. */

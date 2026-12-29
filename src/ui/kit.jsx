@@ -1,7 +1,7 @@
 // Shared building blocks. Every screen is made from these, so they all look alike.
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
-import { initials, tintFor } from '../lib/dates'
+import { clockTime, initials, quarterHours, tintFor } from '../lib/dates'
 import { t } from '../i18n'
 
 export function Button({ variant, size, block, icon, children, className = '', ...rest }) {
@@ -30,6 +30,22 @@ export function Input({ label, hint, error, narrow, className = '', ...rest }) {
 
 export function Select({ label, hint, children, ...rest }) {
   return <Field label={label} hint={hint}>{id => <select id={id} className="input" {...rest}>{children}</select>}</Field>
+}
+
+/**
+ * Picks a time in quarter hours, always on the 24-hour clock. The browser's own time box
+ * follows the phone's settings and may say "11:00 AM" while the schedule says "11".
+ * after = the start time this one belongs to: later times come first, and times past midnight say so.
+ * sameDay = stop at midnight instead (value 24:00).
+ */
+export function TimeSelect({ value, onChange, after, sameDay, ...rest }) {
+  const times = quarterHours(after, sameDay)
+  if (value && !times.includes(value)) times.unshift(value) // typed before, like 8:10
+  return (
+    <select className="input time" value={value} onChange={e => onChange(e.target.value)} {...rest}>
+      {times.map(x => <option key={x} value={x}>{after && (x === '00:00' || x === '24:00') ? t('time.midnight') : after && x < after ? t('time.nextDay', { time: clockTime(x) }) : clockTime(x)}</option>)}
+    </select>
+  )
 }
 
 export function Switch({ checked, onChange, children }) {
@@ -103,6 +119,14 @@ export function Confirm({ title, children, confirmLabel, onConfirm, onClose }) {
 export function Menu({ trigger, items, align = 'right', up }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  const panel = useRef(null)
+  // Slide a menu that would stick out of a narrow screen back into view.
+  useLayoutEffect(() => {
+    if (!open) return
+    const { left, right } = panel.current.getBoundingClientRect()
+    const by = left < 8 ? 8 - left : Math.min(0, document.documentElement.clientWidth - 8 - right)
+    if (by) panel.current.style.translate = `${by}px`
+  }, [open])
   useEffect(() => {
     if (!open) return
     const close = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
@@ -114,7 +138,7 @@ export function Menu({ trigger, items, align = 'right', up }) {
     <div className="menu-wrap" ref={ref}>
       {trigger({ onClick: () => setOpen(o => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}
       {open && (
-        <div className={`menu${align === 'left' ? ' left' : ''}${up ? ' up' : ''}`} role="menu">
+        <div ref={panel} className={`menu${align === 'left' ? ' left' : ''}${up ? ' up' : ''}`} role="menu">
           {items.filter(Boolean).map((it, i) => it === 'divider' ? <hr key={i} />
             : it.heading ? <div key={i} className="menu-label">{it.heading}</div>
             : <button key={i} type="button" role="menuitem" className={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick() }}>

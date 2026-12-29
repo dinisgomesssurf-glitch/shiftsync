@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, useApp, useAct, useOrgData } from '../data/hooks'
 import { RULE_PACKS } from '../lib/engineAdapter'
+import { CURRENCY, timezoneFor } from '../lib/places'
 import { openDays, suggestShifts, suggestWeekend, templateRows, weekendHoursDiffer } from '../lib/setup'
 import { Button, IconButton, Select, Spinner, Switch } from '../ui/kit'
 import HoursEditor from '../ui/HoursEditor'
 import InviteTeam from '../ui/InviteTeam'
 import { Brand } from '../app/Shell'
 import { t } from '../i18n'
-
-const CURRENCY = { PT: 'EUR', ES: 'EUR', FR: 'EUR', DE: 'EUR', 'CA-QC': 'CAD', 'CA-ON': 'CAD', 'CA-BC': 'CAD' }
 
 export default function Setup() {
   const { org } = useApp()
@@ -37,7 +36,7 @@ export default function Setup() {
     let ok = true
     if (step === 0) {
       ok = await act(async () => {
-        await api.updateOrg(org.id, { jurisdiction, currency: CURRENCY[jurisdiction] || 'EUR' })
+        await api.updateOrg(org.id, { jurisdiction, currency: CURRENCY[jurisdiction] || 'EUR', timezone: timezoneFor(jurisdiction) })
         await api.saveHours(org.id, h.map(x => ({ open_time: x.open_time, close_time: x.close_time })))
       }, { refresh: ['org'] })
     }

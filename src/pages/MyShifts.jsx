@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useApp, useOrgData, useWeek } from '../data/hooks'
 import { addDaysISO, daysShort, daypart, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, todayISO, weekLabel, weekStartOf } from '../lib/dates'
 import { Button, IconButton, LoadError, Segmented, Spinner, Tag } from '../ui/kit'
+import CalendarLink from '../ui/CalendarLink'
 import WeekGrid from './schedule/WeekGrid'
 import { t } from '../i18n'
-import { timeOffOn } from '../lib/timeOff'
+import { partDaysOff, timeOffOn } from '../lib/timeOff'
 
 export default function MyShifts() {
   const { org, profile } = useApp()
@@ -15,6 +16,7 @@ export default function MyShifts() {
   const orgQ = useOrgData(org.id)
   const weekQ = useWeek(org.id, weekStart)
   const [tab, setTab] = useState('me')
+  const [linking, setLinking] = useState(false)
   if (orgQ.error || weekQ.error) return <LoadError error={orgQ.error || weekQ.error} retry={() => { orgQ.refetch(); weekQ.refetch() }} />
   if (!orgQ.data || !weekQ.data) return <Spinner />
 
@@ -59,6 +61,7 @@ export default function MyShifts() {
                   <div className="d"><b>{parseISO(date).getDate()}</b><span>{d}</span></div>
                   <div className="grow stack" style={{ gap: 6 }}>
                     {day.length === 0 && <span>{away === 'approved' ? t('my.timeOff') : t('my.dayOff')}</span>}
+                    {partDaysOff(myTimeOff, profile.id, date).filter(p => p.status === 'approved').map(p => <span key={p.id} className="small">{t('my.timeOffPart', { time: timeRange(p.start_time, p.end_time) })}</span>)}
                     {day.length > 0 && away === 'approved' && <span className="small away-note">{t('my.timeOffShift')}</span>}
                     {day.map(s => {
                       const others = canSeeTeam ? withMe(s) : []
@@ -77,6 +80,8 @@ export default function MyShifts() {
           </div>
         </div>
       )}
+      {(tab === 'me' || !published) && <Button variant="quiet" icon="calendar" className="cal-open" onClick={() => setLinking(true)}>{t('calendar.open')}</Button>}
+      {linking && <CalendarLink onClose={() => setLinking(false)} />}
     </div>
   )
 }

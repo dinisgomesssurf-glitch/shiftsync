@@ -6,7 +6,7 @@
 
 import type { Interval } from './time'
 import {
-  DAY_MIN, addDays, daysBetween, fmtHours, isCovered, overlaps, shiftInterval,
+  DAY_MIN, addDays, daysBetween, fmtHours, hoursOff, isCovered, overlaps, shiftInterval,
   shiftSpan, toMinutes, weekdayOf, workedMinutes,
 } from './time'
 import { requiredBreakMinutes } from './rulePacks'
@@ -58,12 +58,20 @@ export function validateSchedule(input: ScheduleInput): ValidationResult {
     const off = (input.timeOff || []).filter(t => t.memberId === memberId)
     const avail = (input.availability || []).filter(a => a.memberId === memberId).map(a => shiftInterval(a, periodStart))
     for (const p of list) {
-      const hit = off.filter(t => p.shift.date >= t.startDate && p.shift.date <= t.endDate)
+      const hit = off.filter(t => {
+        const hours = hoursOff(t, periodStart)
+        return hours ? overlaps(hours, p.iv) : p.shift.date >= t.startDate && p.shift.date <= t.endDate
+      })
       if (hit.length) {
-        const pending = !hit.some(t => t.status !== 'pending')
-        v.push({ code: 'time_off', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date, pending: pending ? 1 : 0 }, message: pending
-          ? `${name(memberId)} asked for time off on ${p.shift.date} (waiting for your answer).`
-          : `${name(memberId)} is on approved time off on ${p.shift.date}.` })
+        const approved = hit.filter(t => t.status !== 'pending')
+        const pending = approved.length === 0
+        // Whole days say it all; otherwise name the hours of the request in the way.
+        const deciding = pending ? hit : approved
+        const part = deciding.every(t => t.start) ? deciding[0] : null
+        const when = part ? `${part.startDate} ${part.start}–${part.end}` : p.shift.date
+        v.push({ code: 'time_off', shiftIds: [p.shift.id], memberId,
+          params: { name: name(memberId), date: part ? part.startDate : p.shift.date, pending: pending ? 1 : 0, ...(part ? { start: part.start!, end: part.end! } : {}) },
+          message: pending ? `${name(memberId)} asked for time off on ${when} (waiting for your answer).` : `${name(memberId)} is on approved time off on ${when}.` })
       }
       else if (input.checkAvailability !== false && !isCovered(p.iv, avail))
         v.push({ code: 'unavailable', shiftIds: [p.shift.id], memberId, params: { name: name(memberId), date: p.shift.date, start: p.shift.start, end: p.shift.end }, message: `${name(memberId)} isn't available for all of ${p.shift.date} ${p.shift.start}–${p.shift.end}.` })

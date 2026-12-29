@@ -13,6 +13,10 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 export const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 
 export function todayISO() { return iso(new Date()) }
+/** This moment as a local date and time of day: { date: '2026-12-09', time: '14:30' }. */
+export function nowLocal(d = new Date()) { return { date: iso(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` } }
+/** Has something that starts on this date, at this time, already begun? */
+export const hasStarted = (date, start, now = nowLocal()) => date < now.date || (date === now.date && hhmm(start) <= now.time)
 export function addDaysISO(s, n) { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d) }
 export function weekStartOf(s = todayISO()) {
   const d = parseISO(s)
@@ -28,6 +32,18 @@ export function shortTime(time) {
   const [h, m] = hhmm(time).split(':')
   if (getLocale().startsWith('fr')) return `${Number(h)}h${m === '00' ? '' : m}`
   return m === '00' ? String(Number(h)) : `${Number(h)}:${m}`
+}
+/** A time on its own, for lists: "8:30", "14:00" or "8 h 30", "14 h". */
+export function clockTime(time) {
+  const [h, m] = hhmm(time).split(':')
+  if (getLocale().startsWith('fr')) return `${Number(h)}\u00a0h${m === '00' ? '' : `\u00a0${m}`}`
+  return `${Number(h)}:${m}`
+}
+/** Every quarter of an hour as "HH:MM". With `after`, the list starts just after that time and runs past midnight, or up to 24:00 if `sameDay`. */
+export function quarterHours(after, sameDay) {
+  const all = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`)
+  if (sameDay) return [...all.filter(x => x > after), '24:00']
+  return after ? [...all.filter(x => x > after), ...all.filter(x => x < after)] : all
 }
 export function timeRange(a, b) { return `${shortTime(a)}–${shortTime(b)}` }
 export function spanMinutes(a, b) { let m = toMins(b) - toMins(a); if (m <= 0) m += 1440; return m }

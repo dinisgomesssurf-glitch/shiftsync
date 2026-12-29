@@ -52,7 +52,9 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 - [ ] Shift swaps and drops: offer a shift, eligible colleagues claim it, manager approves in one tap.
 - [ ] Event mode for the event organizer (tables `events`, `event_positions`, `event_responses` exist; `schedules.kind = 'event'`).
 - [ ] Overnight shifts drawn across midnight in the schedule grid.
-- [ ] iCal feed per person; PDF/print rota; CSV of hours for payroll.
+- [x] Faster weekly planning: undo, copy last week, days that already passed are left alone, print or share the week as an image, copy a day's availability to the others, time off for part of a day.
+- [x] Calendar link per person (Apple, Google and others).
+- [ ] CSV of hours for payroll.
 - [x] Who hasn't set availability: shown on Team and before building a week, with a reminder email (`notify-availability`) or a message to copy.
 - [ ] Availability deadline, with automatic reminders.
 - [ ] Owner vs. manager roles; optional approval step before publishing.

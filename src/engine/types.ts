@@ -80,6 +80,9 @@ export interface TimeOff {
   memberId: string
   startDate: ISODate
   endDate: ISODate // inclusive
+  /** Only part of a single day: the hours off, "24:00" meaning the end of the day. Without them, whole days. */
+  start?: HHMM
+  end?: HHMM
   /** Both block scheduling. A request still waiting for an answer is 'pending'. Default 'approved'. */
   status?: 'approved' | 'pending'
 }
@@ -222,6 +225,11 @@ export interface GenerateInput extends Omit<ScheduleInput, 'shifts'> {
   historyHours?: Record<string, number>
   /** Weekly labour budget in the business's currency. */
   laborBudget?: number | null
+  /**
+   * Plan only what starts after this moment (local time). Earlier shifts are never
+   * created; pass the ones that already happened as lockedShifts so hours still count.
+   */
+  notBefore?: { date: ISODate; time: HHMM } | null
 }
 
 export type ReasonCode =
