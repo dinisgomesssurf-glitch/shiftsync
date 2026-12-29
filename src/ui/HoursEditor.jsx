@@ -1,9 +1,9 @@
 import { dayLong } from '../lib/dates'
+import { isClosed } from '../lib/setup'
 import { t } from '../i18n'
 import { Switch } from './kit'
 
 // Opening hours for each weekday. A closed day is stored with open = close.
-export const isClosed = h => h.open_time.slice(0, 5) === h.close_time.slice(0, 5)
 
 export default function HoursEditor({ hours, onChange }) {
   const set = (i, patch) => onChange(hours.map((h, j) => (j === i ? { ...h, ...patch } : h)))

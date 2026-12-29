@@ -55,9 +55,11 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 - [x] Faster weekly planning: undo, copy last week, days that already passed are left alone, print or share the week as an image, copy a day's availability to the others, time off for part of a day.
 - [x] Calendar link per person (Apple, Google and others).
 - [ ] CSV of hours for payroll.
-- [ ] Availability deadline and reminder emails; "who hasn't set availability" view for managers.
+- [x] Who hasn't set availability: shown on Team and before building a week, with a reminder email (`notify-availability`) or a message to copy.
+- [ ] Availability deadline, with automatic reminders.
 - [ ] Owner vs. manager roles; optional approval step before publishing.
-- [ ] Translations: EN, PT, FR (Canadian French for Quebec). Canadian French first version done (Dec 2026), pending native review of `NEEDS_REVIEW` strings; time-off email in French when the deciding manager uses French; schedule-published email still English; PT not started.
+- [ ] Translations: EN, PT, FR (Canadian French for Quebec). Canadian French first version done (Dec 2026), pending native review of `NEEDS_REVIEW` strings; time-off email in French when the deciding manager uses French; schedule-published and reminder emails follow the manager's language too; PT not started.
+- [x] Joining and setup: one-tap invite link with QR code and printable poster, forgot password, different weekend shifts in guided setup (Dec 2026).
 - [ ] Gate: both pilots use it for 4 weeks in a row.
 
 ## Phase 4 — commercial
