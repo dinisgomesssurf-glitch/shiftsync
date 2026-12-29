@@ -18,6 +18,7 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | `time_off` | organization_id!, user_id!, start_date!, end_date!, reason, status! (`pending`/`approved`/`rejected`), decided_by, decided_at | Own or admin read; request own (pending only); admins decide |
 | `rules` | organization_id!, kind! (`cant_work_with`/`cant_be_alone`/`required_on_shift`/`max_shifts_week`), member_id!, other_member_id, params jsonb!, hard!, weight! | Members read; admins write |
 | `schedules` | organization_id!, kind! (`week`/`event`), period_start!, period_end!, event_id, published!, published_at, pending_approval!, version!, generated_at, last_notified_at, week_offset (legacy) | Members read; admins write. Unique (organization_id, period_start) for weeks |
+| `schedule_sent` | schedule_id! (pk), shifts jsonb! (`[{user_id, date, start_time, end_time}]`, no open shifts), sent_at! | The week as the team was last told about it. Admins read; nobody writes over the API (trigger, `mark_schedule_sent`, service role) |
 | `shifts` | schedule_id!, user_id (null = open shift), date!, day_index!, start_time!, end_time! (end ≤ start = overnight), kind! (`regular`/`trial`/`event`), break_minutes!, role_id, locked! | Members read; admins write |
 | `schedule_runs` | schedule_id!, engine_version!, seed, score, result jsonb, explanations jsonb (the "why" report), duration_ms, created_by | Admins only |
 | `events` / `event_positions` / `event_responses` | Event mode (UI not built yet) | Members read; admins write; staff write their own response |
@@ -36,8 +37,10 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | `check_username_available(uname)` | anyone | No longer used by the app: sign-up makes the username from the person's name. |
 | `ensure_week_schedule(p_org, p_week_start)` | signed in, admin of org | Gets or creates the week's schedule row. |
 | `save_schedule(p_schedule_id, p_shifts, p_expected_version)` | signed in, admin of org | Replaces all shifts of a schedule in one transaction; raises `stale_version`; rejects non-members and dates outside the period. |
+| `mark_schedule_sent(p_schedule_id)` | signed in, admin of org | Copies the week's shifts into `schedule_sent`: the team knows it as it is now. |
+| `copy_schedule_sent`, `schedule_published` | internal/trigger | Do the copying; the trigger runs when a week goes from draft to published. |
 | `is_org_member(org)`, `is_org_admin(org)` | anyone (used by RLS) | Membership checks. |
-| `get_org_member_emails(org)` | service role only | Used by the `notify-schedule` and `notify-availability` edge functions. |
+| `get_org_member_emails(org)` | service role only | Used by the `notify-schedule`, `notify-schedule-changes` and `notify-availability` edge functions. |
 | `handle_new_user()` | trigger | Creates the profile row on sign-up, from `name` and `username` in the user's metadata. The app also stores `lang` (`en`/`fr-CA`, for the auth emails) and `join_code` (an invite to use after confirming the email; cleared once used) there. |
 | `fill_week_start`, `fill_schedule_period`, `fill_shift_date`, `lisbon_monday` | triggers/helpers | Fill date columns for older clients. |
 
@@ -45,4 +48,4 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 
 Applied from the dashboard in May 2026 (not in the repo): `multi_org_support_phase1_tables`, `multi_org_support_phase2_scope_and_migrate`, `multi_org_support_phase3_rls`, `availability_unique_include_org`, `join_codes_infinite_unique`, `profiles_add_username`, `schedules_track_notify`.
 
-In `supabase/migrations/`: `phase1_foundations`, `lock_down_functions`, `fix_create_organization_search_path`, `phase2_templates`, `usual_week_availability`.
+In `supabase/migrations/`: `phase1_foundations`, `lock_down_functions`, `fix_create_organization_search_path`, `phase2_templates`, `usual_week_availability`, `schedule_sent`.

@@ -1,7 +1,8 @@
 // In-memory version of the API with a sample juice bar, served at /demo.
 // Nothing is saved: reloading the page resets it. It lets anyone try the app
 // without an account, and lets us check screens without touching real data.
-import { addDaysISO, weekStartOf } from '../lib/dates'
+import { addDaysISO, todayISO, weekStartOf } from '../lib/dates'
+import { shiftChanges } from '../lib/rota'
 import { t } from '../i18n'
 
 let seq = 1000
@@ -40,7 +41,7 @@ const db = {
     ...[0, 2, 5, 6].map(d => ({ user_id: 'zoe', weekday: d, start_time: '11:00', end_time: '18:30' })),
     ...[1, 5].map(d => ({ user_id: 'theo', weekday: d, start_time: '08:00', end_time: '16:00' })),
   ].map(r => ({ ...r, id: id(), organization_id: ORG })),
-  schedules: [], shifts: [], weekRows: [], runs: [],
+  schedules: [], shifts: [], weekRows: [], runs: [], sent: {},
 }
 // Zoé can't do next Saturday.
 db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: addDaysISO(weekStartOf(), 7), day_index: 5, is_available: false, start_time: '00:00', end_time: '00:00' },
@@ -58,6 +59,8 @@ db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: a
   )
 }
 const isAdmin = () => db.members.find(m => m.id === db.me)?.role === 'admin'
+
+const markSent = sid => { db.sent[sid] = { shifts: clone(db.shifts.filter(s => s.schedule_id === sid)), sent_at: new Date().toISOString() } }
 
 const listeners = new Set()
 const user = () => ({ id: db.me, email: `${db.me}@sunnyside.example` })
@@ -88,6 +91,7 @@ export const demoApi = {
       schedule, shifts: schedule ? db.shifts.filter(s => s.schedule_id === schedule.id) : [],
       weekRows: db.weekRows.filter(r => r.week_start === weekStart),
       report: schedule ? db.runs.filter(r => r.schedule_id === schedule.id).at(-1)?.explanations || null : null,
+      sent: schedule?.published && isAdmin() ? db.sent[schedule.id] || null : null,
     })
   },
   historyHours: () => wait({}),
@@ -108,8 +112,17 @@ export const demoApi = {
   addShift: row => { const r = { kind: 'regular', break_minutes: 0, locked: false, ...row, id: id() }; db.shifts.push(r); return wait(r) },
   updateShift: (sid, patch) => { const r = db.shifts.find(s => s.id === sid); Object.assign(r, patch); return wait(r) },
   deleteShift: sid => { db.shifts = db.shifts.filter(s => s.id !== sid); return wait() },
-  setPublished: (sid, published) => { db.schedules.find(s => s.id === sid).published = published; return wait() },
+  setPublished: (sid, published) => {
+    const s = db.schedules.find(x => x.id === sid)
+    if (published && !s.published) markSent(sid)
+    s.published = published; return wait()
+  },
   notify: () => wait({ sent: db.members.length }),
+  notifyChanges: sid => {
+    const people = shiftChanges(db.sent[sid]?.shifts || [], db.shifts.filter(s => s.schedule_id === sid), todayISO()).filter(p => p.userId !== db.me)
+    markSent(sid); return wait({ sent: people.length, failed: 0 })
+  },
+  markWeekSent: sid => { markSent(sid); return wait() },
 
   saveHours: (_o, hours) => { db.hours = hours.map((h, i) => ({ ...h, day_index: i })); return wait() },
   addTemplates: (_o, rows) => { const added = rows.map(r => ({ break_minutes: 0, kind: 'regular', ...r, id: id(), organization_id: ORG })); db.templates.push(...added); return wait(added) },

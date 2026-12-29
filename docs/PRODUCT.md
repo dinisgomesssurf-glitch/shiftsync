@@ -49,6 +49,8 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 ## Phase 3 — product flow (next)
 
 - [x] Time-off requests: staff request, manager approves (`/time-off`). Requests block scheduling unless declined (pending ones too). The person is emailed when a manager approves or declines (`notify-time-off` edge function).
+- [x] Changes after publishing: the manager sees who hasn't been told and sends an update to only those people; staff see what changed since they last looked.
+- [x] Schedule on phones: one day at a time, shift names, colour key, hours that need a look; next shift card and add-to-home-screen hint for staff.
 - [ ] Shift swaps and drops: offer a shift, eligible colleagues claim it, manager approves in one tap.
 - [ ] Event mode for the event organizer (tables `events`, `event_positions`, `event_responses` exist; `schedules.kind = 'event'`).
 - [ ] Overnight shifts drawn across midnight in the schedule grid.

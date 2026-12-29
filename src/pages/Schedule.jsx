@@ -10,6 +10,9 @@ import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } fro
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
 import WeekGrid from './schedule/WeekGrid'
+import DayView from './schedule/DayView'
+import ChangesBar from './schedule/ChangesBar'
+import { useDayView, ViewSwitch } from './schedule/useDayView'
 import { AssignDialog, ShiftDialog } from './schedule/ShiftDialogs'
 import MissingAvailability, { RemindButton } from './schedule/MissingAvailability'
 
@@ -25,6 +28,7 @@ export default function Schedule() {
   const [dialog, setDialog] = useState(null)
   const [building, setBuilding] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const dayView = useDayView(weekStart, week => navigate(`/schedule/${week}`))
 
   const d = orgQ.data, w = weekQ.data
   const ctx = useMemo(() => d && w && ({
@@ -93,6 +97,7 @@ export default function Schedule() {
   const totalHours = shifts.reduce((a, s) => a + (spanMinutes(s.start_time, s.end_time) - (s.break_minutes || 0)) / 60, 0)
   const cost = d.members.some(m => m.hourly_rate != null)
     ? shifts.reduce((a, s) => a + ((spanMinutes(s.start_time, s.end_time) - (s.break_minutes || 0)) / 60) * Number(d.members.find(m => m.id === s.user_id)?.hourly_rate || 0), 0) : null
+  const fair = Object.fromEntries((w.report?.members || []).map(m => [m.memberId, m.fairTarget]))
 
   const setupSteps = [
     { done: d.templates.length > 0, title: t('schedule.stepShifts'), hint: t('schedule.stepShiftsHint'), to: '/settings#shifts', cta: t('schedule.stepShiftsCta') },
@@ -101,6 +106,15 @@ export default function Schedule() {
   ]
   const needsSetup = !hasShifts && (d.templates.length === 0 || d.members.length <= 1)
   const nextStep = setupSteps.findIndex(s => !s.done)
+
+  // The phone's day view and the week grid show the same things.
+  const shared = {
+    tools: dayView.phone && <ViewSwitch {...dayView} />,
+    weekStart, members: d.members, shifts, open, templates: d.templates, availability: avail.windows, fair, flagged, roles: d.roles, timeOff: d.timeOff,
+    onAdd: (memberId, date) => setDialog({ type: 'shift', memberId, date }),
+    onEdit: shift => setDialog({ type: 'shift', shift }),
+    onAssign: slot => setDialog({ type: 'assign', slot }),
+  }
 
   return (
     <div className="page">
@@ -120,7 +134,12 @@ export default function Schedule() {
               { label: t('schedule.fillGaps'), icon: 'spark', onClick: () => build('gaps') },
               { label: t('schedule.rebuildAll'), icon: 'spark', onClick: () => setDialog({ type: 'rebuild' }) },
               published && 'divider',
-              published && { label: t('schedule.emailAgain'), icon: 'send', onClick: async () => { const r = await api.notify(schedule.id, 'updated', getLocale()); toast(r?.sent ? t('schedule.emailed', { count: r.sent }) : r?.skipped === 'debounce' ? t('schedule.emailedAlready') : t('schedule.noEmails')) } },
+              published && { label: t('schedule.emailAgain'), icon: 'send', onClick: async () => {
+                const r = await api.notify(schedule.id, 'updated', getLocale())
+                // Everyone now has the latest week, so nothing is left to tell them. If some emails failed, keep the changes listed.
+                if (r?.sent && !r.failed) await act(() => api.markWeekSent(schedule.id), { refresh: ['week'] })
+                toast(r?.sent ? t('schedule.emailed', { count: r.sent }) : r?.skipped === 'debounce' ? t('schedule.emailedAlready') : t('schedule.noEmails'))
+              } },
               published && { label: t('schedule.unpublish'), onClick: () => act(() => api.setPublished(schedule.id, false), { done: t('schedule.unpublished'), refresh: ['week'] }) },
               'divider',
               { label: t('schedule.clear'), icon: 'trash', danger: true, onClick: () => setDialog({ type: 'clear' }) },
@@ -131,6 +150,8 @@ export default function Schedule() {
           </div>
         )}
       </div>
+
+      {published && <ChangesBar key={schedule.id} scheduleId={schedule.id} sent={w.sent} shifts={shifts} members={d.members} meId={profile.id} act={act} />}
 
       {needsSetup ? (
         <div className="card card-flush" style={{ maxWidth: 640 }}>
@@ -168,10 +189,9 @@ export default function Schedule() {
               <Tag>{cost != null ? t('schedule.hoursCost', { hours: <span className="num">{fmtHours(totalHours)}</span>, amount: fmtMoney(cost, d.org.currency) }) : <span className="num">{fmtHours(totalHours)}</span>}</Tag>
               {!published && <Tag kind="action">{t('schedule.draft')}</Tag>}
             </div>
-            <WeekGrid weekStart={weekStart} members={d.members} shifts={shifts} open={open} availability={avail.windows} source={avail.source} flagged={flagged} roles={d.roles} timeOff={d.timeOff}
-              onAdd={(memberId, date) => setDialog({ type: 'shift', memberId, date })}
-              onEdit={shift => setDialog({ type: 'shift', shift })}
-              onAssign={slot => setDialog({ type: 'assign', slot })} />
+            {dayView.on
+              ? <DayView {...shared} day={dayView.day} onDay={dayView.setDay} />
+              : <WeekGrid {...shared} source={avail.source} />}
           </div>
 
           {issues.length > 0 && (
