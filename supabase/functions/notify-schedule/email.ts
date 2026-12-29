@@ -2,6 +2,7 @@
 // tests can render it. Colours follow src/styles.css.
 
 export type Lang = 'en' | 'fr-CA'
+// user_id is null for an open shift, or with a name for one worked by someone who has left.
 export type Shift = { user_id: string | null; name: string; day_index: number; start_time: string; end_time: string; break_minutes: number }
 
 const NB = '\u00a0'
@@ -97,7 +98,7 @@ export function buildHtml(o: {
   const teamRows = [0, 1, 2, 3, 4, 5, 6].map(i => {
     const day = o.shifts.filter(s => s.day_index === i).sort(byTime)
     return row(i, day.length
-      ? day.map(s => chip(s, `${s.user_id === o.userId ? `<u>${esc(s.name)}</u>` : esc(s.user_id ? s.name || tx.someone : tx.open)} ${timeRange(s, o.lang)}`)).join('')
+      ? day.map(s => chip(s, `${s.user_id === o.userId ? `<u>${esc(s.name)}</u>` : esc(s.name || (s.user_id ? tx.someone : tx.open))} ${timeRange(s, o.lang)}`)).join('')
       : `<span style="font-size:13px;color:#8E8496">${tx.nobody}</span>`)
   }).join('')
 

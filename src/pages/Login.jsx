@@ -7,6 +7,7 @@ import { daysShort, timeRange } from '../lib/dates'
 import { useToast } from '../ui/Toast'
 import LanguageSwitch from '../ui/LanguageSwitch'
 import PasswordInput from '../ui/PasswordInput'
+import LegalNote from '../ui/LegalNote'
 import { getLocale, t } from '../i18n'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -86,6 +87,7 @@ export default function Login({ invite }) {
               {mode !== 'forgot' && <PasswordInput label={t('login.password')} value={f.password} onChange={set('password')} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} hint={mode === 'up' ? t('login.passwordHint') : null} />}
               {mode === 'in' && <button type="button" className="btn btn-quiet btn-sm forgot" onClick={() => go('forgot')}>{t('login.forgot')}</button>}
               {err && <div className="note note-bad" role="alert">{err}</div>}
+              {mode === 'up' && <LegalNote />}
               <Button type="submit" variant="primary" size="lg" block disabled={busy}>
                 {busy ? t('common.oneMoment') : mode === 'forgot' ? t('login.sendLink') : invite ? t(mode === 'up' ? 'login.createAndJoin' : 'login.signInAndJoin') : t(mode === 'up' ? 'login.createAccount' : 'login.signIn')}
               </Button>

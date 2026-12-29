@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEVER, runGenerator, checkWeek, toSavePayload, toEngineRules, effectiveAvailability, openSlots, candidatesFor } from '../engineAdapter'
+import { NEVER, runGenerator, checkWeek, toSavePayload, toEngineRules, effectiveAvailability, openSlots, candidatesFor, toEngineShifts, withPeopleWhoLeft } from '../engineAdapter'
 
 // Rows shaped exactly like the database returns them.
 const org = { id: 'o1', jurisdiction: 'CA-QC', generation_preset: 'balanced', labor_budget: null, min_staff_while_open: 1, rule_overrides: {}, assume_available: true }
@@ -85,5 +85,22 @@ describe('engine adapter', () => {
     expect(by.u1.problems[0].code).toBe('overlap')
     expect(by.u4.problems[0].code).toBe('unavailable')
     expect(list[0].ok).toBe(true)
+  })
+})
+
+describe('people who worked this week and have left since', () => {
+  const rows = [
+    { id: 1, user_id: 'u1', date: weekStart, start_time: '13:00', end_time: '18:00' },
+    { id: 2, user_id: null, person_name: 'Zoé', date: weekStart, start_time: '08:30', end_time: '14:00' },
+  ]
+  it('still cover the shift they worked, but are never planned or saved again', () => {
+    expect(openSlots(templates, rows, weekStart).filter(o => o.date === weekStart)).toEqual([])
+    expect(toEngineShifts(rows).map(s => s.id)).toEqual(['1'])
+  })
+  it('get a read-only row after the team', () => {
+    const view = withPeopleWhoLeft(members, rows)
+    expect(view.members.at(-1)).toEqual({ id: 'left:Zoé', name: 'Zoé', left: true })
+    expect(view.shifts.map(s => s.user_id)).toEqual(['u1', 'left:Zoé'])
+    expect(withPeopleWhoLeft(members, rows.slice(0, 1)).members).toBe(members)
   })
 })

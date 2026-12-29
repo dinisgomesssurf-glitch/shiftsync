@@ -7,15 +7,17 @@ import { dayShort, daysShort, daypart, hhmm, timeRange } from '../lib/dates'
 import { t } from '../i18n'
 import { Button, Confirm, DayPicker, Dialog, Input, LoadError, More, Select, Spinner, Switch } from '../ui/kit'
 import HoursEditor from '../ui/HoursEditor'
+import { isOwner } from '../lib/owner'
 
 export default function Settings() {
-  const { org } = useApp()
+  const { org, profile } = useApp()
   const q = useOrgData(org.id)
   const { hash } = useLocation()
   useEffect(() => { if (q.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView() }, [q.data, hash])
   if (q.error) return <LoadError error={q.error} retry={q.refetch} />
   if (!q.data) return <Spinner />
-  const sections = [['shifts', t('settings.shifts')], ['hours', t('settings.hours')], ['business', t('settings.business')], ['scheduling', t('settings.scheduling')], ...(IS_DEMO ? [] : [['danger', t('settings.delete')]])]
+  const canDelete = !IS_DEMO && isOwner(q.data.org, q.data.members, profile.id)
+  const sections = [['shifts', t('settings.shifts')], ['hours', t('settings.hours')], ['business', t('settings.business')], ['scheduling', t('settings.scheduling')], ...(canDelete ? [['danger', t('settings.delete')]] : [])]
   return (
     <div className="page" style={{ maxWidth: 980 }}>
       <div className="page-head"><div><h1>{t('settings.title')}</h1></div></div>
@@ -26,7 +28,7 @@ export default function Settings() {
           <HoursSection key={JSON.stringify(q.data.hours)} data={q.data} />
           <BusinessSection key={q.data.org.name + q.data.org.jurisdiction + q.data.org.currency} data={q.data} />
           <SchedulingSection data={q.data} />
-          <DangerSection data={q.data} />
+          {canDelete && <DangerSection data={q.data} />}
         </div>
       </div>
     </div>
@@ -200,7 +202,6 @@ function DangerSection({ data }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  if (IS_DEMO) return null
   return (
     <section id="danger" className="card stack">
       <h2>{t('danger.title')}</h2>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, useApp } from '../data/hooks'
 import { codeFrom } from '../lib/invite'
+import { errorText } from '../lib/errors'
 import { Button, Input, Spinner } from '../ui/kit'
 import { Brand } from '../app/Shell'
 import { useToast } from '../ui/Toast'
@@ -9,7 +10,7 @@ import LanguageSwitch from '../ui/LanguageSwitch'
 import { t } from '../i18n'
 
 /** What went wrong with a join code, in words. */
-export const joinError = e => (/not found|invalid/i.test(e.message) ? t('welcome.badCode') : /too_many_attempts/.test(e.message) ? t('welcome.tooManyCodes') : e.message)
+export const joinError = e => (/not found|invalid/i.test(e.message) ? t('welcome.badCode') : errorText(e))
 
 // Where an invite link lands once you're signed in.
 // auto = they created an account or signed in through the link, so they've

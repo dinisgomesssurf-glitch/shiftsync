@@ -31,6 +31,11 @@ describe('schedule email', () => {
     expect(t).not.toMatch(/shift|Mon |break|Open/)
     expect(schedule.TEXT['fr-CA'].subject('28 déc. – 3 janv.', 'Sunny', false)).toBe('Votre horaire\u00a0: 28 déc. – 3 janv. · Sunny')
   })
+  it('names people who worked and have since left, instead of calling their shift open', () => {
+    const t = text(schedule.buildHtml({ ...base, shifts: [...shifts.slice(0, 3), shift(null, 'Noa Tremblay', 1, '09:00', '12:00')] }))
+    expect(t).toContain('Noa Tremblay')
+    expect(t).not.toContain('Open shift')
+  })
   it('hides colleagues when the business does', () => {
     const t = text(schedule.buildHtml({ ...base, showTeam: false }))
     expect(t).not.toContain('Sara')

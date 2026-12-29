@@ -41,11 +41,26 @@ export function toEngineTemplates(templates) {
 }
 
 export function toEngineShifts(shifts) {
-  return (shifts || []).map(s => ({
+  // person_name: worked by someone who has since left. A record of the past, kept by the
+  // database whatever is saved, so it is never planned, checked or sent back.
+  return (shifts || []).filter(s => !s.person_name).map(s => ({
     id: String(s.id), memberId: s.user_id || null, date: s.date,
     start: hhmm(s.start_time), end: hhmm(s.end_time), roleId: s.role_id || null,
     breakMinutes: s.break_minutes || 0, kind: s.kind || 'regular', locked: !!s.locked,
   }))
+}
+
+/**
+ * People who worked this week and have since left get a row of their own, after the team.
+ * Their rows are for reading only (left: true).
+ */
+export function withPeopleWhoLeft(members, shifts) {
+  const names = [...new Set((shifts || []).map(s => s.person_name).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  if (!names.length) return { members, shifts }
+  return {
+    members: [...members, ...names.map(name => ({ id: `left:${name}`, name, left: true }))],
+    shifts: shifts.map(s => (s.person_name ? { ...s, user_id: `left:${s.person_name}` } : s)),
+  }
 }
 
 /**
@@ -147,7 +162,7 @@ export function openSlots(templates, shifts, weekStart) {
     const start = hhmm(t.start_time), end = hhmm(t.end_time)
     let filled = 0
     for (const s of shifts || []) {
-      if (!s.user_id || used.has(s.id)) continue
+      if ((!s.user_id && !s.person_name) || used.has(s.id)) continue // person_name: worked by someone who has left
       if (s.date === date && hhmm(s.start_time) === start && hhmm(s.end_time) === end && (!t.role_id || s.role_id === t.role_id || !s.role_id)) {
         if (filled < t.target_workers) { used.add(s.id); filled++ }
       }

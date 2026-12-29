@@ -7,6 +7,7 @@ import { joinError } from './Join'
 import { Button, Input } from '../ui/kit'
 import { Brand } from '../app/Shell'
 import LanguageSwitch from '../ui/LanguageSwitch'
+import { errorText } from '../lib/errors'
 import { t } from '../i18n'
 
 // First screen after sign-up, and where you add another business later.
@@ -30,7 +31,7 @@ export default function Welcome({ first }) {
       setOrgId(id)
       navigate(mode === 'create' ? '/setup' : '/availability')
     } catch (e2) {
-      setErr(mode === 'join' ? joinError(e2) : e2.message)
+      setErr(mode === 'join' ? joinError(e2) : errorText(e2))
     }
     setBusy(false)
   }
@@ -52,7 +53,10 @@ export default function Welcome({ first }) {
               <span className="grow"><h3>{t('welcome.join')}</h3><span className="muted small">{t('welcome.joinHint')}</span></span><span aria-hidden="true">›</span>
             </button>
           </div>
-          <Button variant="quiet" block onClick={() => (first ? api.signOut() : navigate('/'))}>{first ? t('shell.signOut') : t('common.back')}</Button>
+          <div className="stack">
+            {first && <Button variant="quiet" block onClick={() => navigate('/account')}>{t('shell.account')}</Button>}
+            <Button variant="quiet" block onClick={() => (first ? api.signOut() : navigate('/'))}>{first ? t('shell.signOut') : t('common.back')}</Button>
+          </div>
           </>
         ) : (
           <form className="card stack" onSubmit={submit}>

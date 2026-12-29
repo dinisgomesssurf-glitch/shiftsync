@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Icon from './Icon'
 import { initials, tintFor } from '../lib/dates'
+import { errorText } from '../lib/errors'
 import { t } from '../i18n'
 
 export function Button({ variant, size, block, icon, children, className = '', ...rest }) {
@@ -62,7 +63,7 @@ export function Empty({ title, children, action }) {
 }
 
 export function LoadError({ error, retry }) {
-  return <Empty title={t('load.title')} action={<Button onClick={retry}>{t('load.retry')}</Button>}>{error?.message || t('load.connection')}</Empty>
+  return <Empty title={t('load.title')} action={<Button onClick={retry}>{t('load.retry')}</Button>}>{errorText(error)}</Empty>
 }
 
 export function Dialog({ title, subtitle, onClose, width, children, footer }) {

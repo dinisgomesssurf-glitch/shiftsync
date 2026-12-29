@@ -5,7 +5,7 @@ ShiftSync builds staff rotas for small cafés, bars and shops (5–30 staff, mos
 - Live app: https://shiftsync-swart.vercel.app
 - Demo, no account needed: https://shiftsync-swart.vercel.app/demo (sample data, in memory, nothing saved)
 - Repo: github.com/dinisgomesssurf-glitch/shiftsync (default branch `main`)
-- Product, pilots and roadmap: `docs/PRODUCT.md`. Database reference: `docs/DATABASE.md`.
+- Product, pilots and roadmap: `docs/PRODUCT.md`. Database reference: `docs/DATABASE.md`. Backups: `docs/BACKUPS.md`.
 
 ## Working with Dinis
 
@@ -23,7 +23,7 @@ React 19 + Vite, react-router 7, TanStack Query, Supabase (Postgres + Auth + Edg
 ```
 npm install
 npm run dev         # http://localhost:5173  (demo at /demo)
-npm test            # vitest: engine, adapter and translation tests (must stay green)
+npm test            # vitest: engine, adapter, translation, legal text and database access tests (must stay green)
 npm run typecheck   # tsc on src/engine
 npm run lint        # eslint
 npm run build       # production build into dist/
@@ -47,13 +47,17 @@ npm run build       # production build into dist/
 | `src/lib/setup.js` | Suggested shifts in guided setup, for weekdays and weekends. |
 | `src/styles.css` | All styles and design tokens. |
 | `src/app/` | `App.jsx` (session gate, routes), `Shell.jsx` (sidebar / mobile tab bar, business switcher, demo bar). |
-| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`, `Join` (invite links), `NewPassword` (after a reset email). |
+| `src/legal/` | Privacy policy and terms, in English and French. `details.js` holds who runs the service and `DRAFT`; missing details show as highlighted gaps on the page. |
+| `src/pages/` | One file per screen: `Schedule` (+ `schedule/WeekGrid`, `schedule/ShiftDialogs`), `Team`, `TimeOff`, `Settings`, `Setup`, `Welcome`, `Login`, `MyShifts`, `MyAvailability`, `Account`, `Legal`, `Join` (invite links), `NewPassword` (after a reset email). |
+| `supabase/baseline/` | The May 2026 schema as one file. For tests and rebuilding only; never apply it to the live database. |
 | `supabase/migrations/` | Migrations from November 2026 onwards (see "Database" below). |
+| `supabase/tests/` | Builds the database in memory and checks who can read and change what. |
+| `scripts/` | `backup.sh` and `restore.sh`, used by the nightly backup workflow (see `docs/BACKUPS.md`). |
 | `supabase/functions/notify-schedule/` | Edge function that emails the team when a rota is published (Resend), in the publishing manager's language. `email.ts` holds the words and layout, with no network calls, so tests can render it. Leaves colleagues' shifts out for staff when `staff_see_team` is off. |
 | `supabase/functions/notify-availability/` | Edge function behind "Remind them": emails people who haven't said when they can work, at most once a day each. |
 | `supabase/functions/notify-time-off/` | Edge function that emails a person when their time-off request is approved or declined, in English or French (`lang` from the app). |
 
-Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/welcome` creates or joins a business. `/join/:code` is the invite link: it opens on sign-up, or asks a signed-in person before joining (`useInvite` in `App.jsx`). Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
+Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyone gets `/shifts/:week?`, `/availability` and `/time-off` (managers approve there, staff ask). `/account` (rename, download my data, leave, delete account) works without a business too. `/privacy` and `/terms` are open to anyone. `/welcome` creates or joins a business. `/join/:code` is the invite link: it opens on sign-up, or asks a signed-in person before joining (`useInvite` in `App.jsx`). Week URLs use the Monday date, e.g. `/schedule/2026-12-07`.
 
 ## How the important pieces work
 
@@ -63,7 +67,13 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 
 **Saving a rota** always goes through the `save_schedule(schedule_id, shifts jsonb, expected_version)` RPC. It replaces all shifts in one transaction and raises `stale_version` if someone saved first. Single-shift edits (add, change, remove from the grid) write to `shifts` directly. Get or create a week with the `ensure_week_schedule(org, week_start)` RPC.
 
-**Roles.** `organization_members.role` is `admin` (shown as "Manager") or `member`. All access control is Row Level Security keyed on `is_org_member(org)` / `is_org_admin(org)`. Pay lives in `member_pay`, readable only by admins and the person themselves.
+**Roles.** `organization_members.role` is `admin` (shown as "Manager") or `member`. All access control is Row Level Security keyed on `is_org_member(org)` / `is_org_admin(org)`. Pay lives in `member_pay`, readable only by admins and the person themselves. The owner is `organizations.created_by` (`src/lib/owner.js`, `is_org_owner()`): only they can delete the business, and database triggers stop anyone from removing them or the last manager.
+
+**What staff can read.** Published weeks, the team's names, and their own details. Not drafts, colleagues' availability, limits or reasons, and not the rules. Staff screens get the team from the `list_team()` RPC, so don't read `organization_members` or `profiles` for colleagues.
+
+**When someone leaves**, a trigger keeps the shifts they worked under `shifts.person_name` (with `user_id` null) and deletes their later shifts, availability, pay, rules and coming time off. `toEngineShifts` skips those rows and `save_schedule` never deletes them.
+
+**Errors from the database** are short codes (`hand_over_first`, `stale_version`…). `src/lib/errors.js` turns them into sentences; add new codes there and an `error.*` text in both languages.
 
 ## Rules to keep
 
@@ -71,6 +81,8 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 - **Labour law:** rule packs in `rulePacks.ts` are starting points, not legal advice. Every value must be checked by a local lawyer before launch in that jurisdiction. Cite a source in the commit when changing a value. Breaks are added automatically; overtime is a cost, never a hard limit.
 - **Privacy:** no real staff names or data in the repo (fixtures use pseudonyms; Quebec Law 25 and GDPR apply). Never log or print keys, and never commit a secret.
 - **UI:** build screens from `src/ui/kit.jsx` and the classes in `styles.css`; don't add inline-styled one-offs or new CSS frameworks. Use the tokens: plum ink `--ink`, tangerine action `--action`, warm paper `--paper`. Shift chips are coloured by time of day (`daypart()`). Fonts are Bricolage Grotesque (headings) and Figtree (body). The direction Dinis chose is "warm and friendly".
+- **Security headers** live in `vercel.json`. The page may only load from our own address and Supabase, so a new outside service (error reports, captcha, fonts) needs its address added to `Content-Security-Policy`. Fonts are served by us; don't link to Google Fonts.
+- **Legal text:** it's a draft until a lawyer has checked it. When a feature starts storing something new about people, or uses a new provider, update `src/legal/en.js` and `fr-CA.js` and the date in `details.js`.
 - **Copy:** sentence case, plain verbs, address the user as "you". Buttons say what they do ("Build schedule", "Publish"). Errors say what happened and how to fix it. Avoid jargon such as "template", "constraint" or "org" in the interface; say "shift", "rule", "business".
 - **Translations:** never hard-code interface text. Add a key to `src/i18n/en.js` and `src/i18n/fr-CA.js` and call `t('key', vars)`; plurals are `{ one, other }`. Use the date helpers (`dayShort`, `fmtHours`, `fmtDayLong`…) and `fmtMoney`, which follow the language. The engine returns codes + `params`; word them in `engineText.js`, not in the engine. Add doubtful French to `NEEDS_REVIEW`. `src/i18n/__tests__` fails if a key is missing in either language.
 - **Mobile:** staff screens are phone-first. Check new screens at 390px wide.
@@ -80,10 +92,10 @@ Routes: managers get `/schedule/:week?`, `/team`, `/settings`, `/setup`. Everyon
 
 Supabase project `goubymjacnemggyhmonu` (name `shiftsync`, region eu-west-2, free plan).
 
-- **It hibernates when idle.** If SQL calls time out while the dashboard says healthy, wake it with any REST request, e.g. open `https://goubymjacnemggyhmonu.supabase.co/rest/v1/organizations?select=id&limit=1&apikey=<publishable key>` in a browser, then retry. The `/wake-db` command describes this.
-- Migrations in `supabase/migrations/` start in November 2026. The original May 2026 schema (profiles, organizations, organization_members, join codes, etc.) was applied from the dashboard and exists only in the live database. To rebuild from scratch you'd first need a baseline dump (`supabase db dump --schema public`). Adding that baseline is an open task.
+- **It hibernates when idle.** If SQL calls time out while the dashboard says healthy, wake it with any REST request, e.g. open `https://goubymjacnemggyhmonu.supabase.co/rest/v1/rpc/ping?apikey=<publishable key>` in a browser, then retry. The `/wake-db` command describes this.
+- Migrations in `supabase/migrations/` start in November 2026. The original May 2026 schema (profiles, organizations, organization_members, join codes, etc.) was applied from the dashboard and is rebuilt in `supabase/baseline/may_2026.sql`, checked against the live database in December 2026. To rebuild from scratch, run the baseline, then the migrations in order; the access tests do exactly that.
 - Write a new migration as a timestamped file in `supabase/migrations/`, test it locally if possible, then apply it with Dinis's OK (Supabase MCP `apply_migration` or `supabase db push`). Apply migrations **before** merging code that needs them.
-- After any schema change, run Supabase's security advisors. Expected leftovers: `check_username_available`, `is_org_member` and `is_org_admin` are callable by anon on purpose. "Leaked password protection" needs the Pro plan.
+- After any schema change, run Supabase's security advisors. Expected leftovers: `check_username_available` and `ping` are callable by anon on purpose. Add a case to `supabase/tests/access.test.js` for every new table or function. "Leaked password protection" needs the Pro plan.
 - `SECURITY DEFINER` functions must set `search_path`. Anything using `gen_random_bytes` needs `public, extensions` (this broke business creation once).
 
 ## Shipping
@@ -99,7 +111,7 @@ The `/ship` command walks through this.
 
 ## Known gaps (see docs/PRODUCT.md for the full roadmap)
 
-- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, owner vs. manager split, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page, legal pages.
+- Not built yet: shift swaps and drops, event mode UI (tables exist), iCal feed, PDF/print export, availability deadline reminders, Portuguese translation, each person's language saved to their account (emails use the deciding manager's language for now), billing, landing page. The legal pages are drafts with gaps for the operator's details.
 - The timetable treats a shift whose end is before its start as overnight; the grid shows it on its start day only.
 - `staffing_requirements`, `constraints` and `day_settings.week_offset` are legacy and no longer used by the app (`day_settings` is still the opening-hours table).
-- No baseline migration for the May 2026 schema (see Database).
+- Backups are ready but switched off until the repository is private and two secrets are set (`docs/BACKUPS.md`).

@@ -97,11 +97,11 @@ Deno.serve(async (req) => {
   const managers = new Set((roles || []).filter(r => r.role === 'admin').map(r => r.user_id))
 
   const { data: rows } = await admin.from('shifts')
-    .select('user_id, day_index, start_time, end_time, break_minutes, profiles:user_id(name)')
+    .select('user_id, person_name, day_index, start_time, end_time, break_minutes, profiles:user_id(name)')
     .eq('schedule_id', schedule_id)
   // deno-lint-ignore no-explicit-any
   const shifts: Shift[] = (rows || []).map((s: any) => ({
-    user_id: s.user_id, name: s.profiles?.name || '', day_index: s.day_index,
+    user_id: s.user_id, name: s.person_name || s.profiles?.name || '', day_index: s.day_index,
     start_time: s.start_time, end_time: s.end_time, break_minutes: s.break_minutes || 0,
   }))
 

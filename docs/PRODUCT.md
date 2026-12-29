@@ -24,6 +24,8 @@ Independent cafés, restaurants, bars and shops with 5–30 staff, mostly part-t
 | Trial shifts | New hires do trial shifts (kind `trial`) that don't count towards cover and must overlap a senior colleague. |
 | Visual style | Warm and friendly. Personal mode was removed. |
 | Hourly pay | Pilots track hourly rates, so labour cost is part of the engine. |
+| When someone leaves | Shifts they worked stay on record under their name. Shifts to come, availability, pay and rules are deleted. |
+| Owner | Whoever created the business. Only the owner can delete it, and nobody can remove the owner; they hand it over first. |
 
 ## Pilots
 
@@ -55,7 +57,7 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 - [ ] iCal feed per person; PDF/print rota; CSV of hours for payroll.
 - [x] Who hasn't set availability: shown on Team and before building a week, with a reminder email (`notify-availability`) or a message to copy.
 - [ ] Availability deadline, with automatic reminders.
-- [ ] Owner vs. manager roles; optional approval step before publishing.
+- [ ] Owner vs. manager roles: the owner is protected and can hand over or make managers (Dec 2026). Not started: optional approval step before publishing.
 - [ ] Translations: EN, PT, FR (Canadian French for Quebec). Canadian French first version done (Dec 2026), pending native review of `NEEDS_REVIEW` strings; time-off email in French when the deciding manager uses French; schedule-published and reminder emails follow the manager's language too; PT not started.
 - [x] Joining and setup: one-tap invite link with QR code and printable poster, forgot password, different weekend shifts in guided setup (Dec 2026).
 - [ ] Gate: both pilots use it for 4 weeks in a row.
@@ -63,7 +65,8 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 ## Phase 4 — commercial
 
 - [ ] Stripe billing, 14-day trial without a card, plan checked in RLS and UI.
-- [ ] Legal: privacy policy, terms, data processing agreement, data export and account deletion; Quebec Law 25.
+- [x] Data export and account deletion (`/account`).
+- [ ] Legal: privacy policy and terms exist as drafts (`/privacy`, `/terms`, text in `src/legal/`). Still needed: a lawyer's check, the missing details in `src/legal/details.js` (who runs the service, address, contact email), a data processing agreement, Quebec Law 25.
 - [ ] Own domain, landing page per language, onboarding emails.
 - [ ] Check the "ShiftSync" name is free to use in target markets.
 - [ ] Flexible demand mode (engine designs shift times from a demand curve).
@@ -71,6 +74,7 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 
 ## Housekeeping
 
-- [ ] Baseline migration for the May 2026 schema (`supabase db dump`).
+- [x] Baseline for the May 2026 schema: `supabase/baseline/may_2026.sql`, rebuilt from the live database and checked against it.
+- [ ] Backups: set up the nightly copy and practise one restore (`docs/BACKUPS.md`).
 - [ ] Drop legacy tables `staffing_requirements` and `constraints` once nothing reads them.
 - [ ] Supabase free projects hibernate when idle; before pilots, consider the Pro plan (also enables leaked-password protection).
