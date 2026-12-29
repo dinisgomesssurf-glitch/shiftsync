@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, useAct, useApp, useOrgData, useWeek } from '../data/hooks'
+import { api, useAct, useApp, useOrgData, useSwaps, useWeek } from '../data/hooks'
 import { checkWeek, effectiveAvailability, openSlots, runGenerator, toEngineShifts, toSavePayload } from '../lib/engineAdapter'
-import { addDaysISO, dayShort, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekRelative, weekStartOf } from '../lib/dates'
+import { addDaysISO, dayShort, fmtDayShort, fmtHours, fmtWeekRange, isISODate, parseISO, spanMinutes, timeRange, weekLabel, weekRelative, weekStartOf } from '../lib/dates'
 import { fmtList, fmtMoney, getLocale, t } from '../i18n'
 import { unfilledText, violationText } from '../i18n/engineText'
 import { pendingInWeek, fmtRange } from '../lib/timeOff'
+import { groupSwaps } from '../lib/swaps'
 import { Button, Confirm, Empty, IconButton, LoadError, Menu, Spinner, Tag } from '../ui/kit'
 import { useToast } from '../ui/Toast'
 import Icon from '../ui/Icon'
@@ -22,6 +23,7 @@ export default function Schedule() {
   const weekStart = weekStartOf(isISODate(week) ? week : undefined)
   const orgQ = useOrgData(org.id)
   const weekQ = useWeek(org.id, weekStart)
+  const swapsQ = useSwaps(org.id, profile.id)
   const [dialog, setDialog] = useState(null)
   const [building, setBuilding] = useState(false)
   const [showAll, setShowAll] = useState(false)
@@ -86,6 +88,7 @@ export default function Schedule() {
   const othersMissing = missing.filter(m => m.id !== profile.id)
   const issues = [
     ...asked.map(r => ({ key: `to-${r.id}`, title: t('schedule.askedOff', { name: nameOf(r.user_id), dates: fmtRange(r) }), detail: t('schedule.askedOffDetail'), action: () => navigate('/time-off'), actionLabel: t('schedule.review') })),
+    ...groupSwaps(swapsQ.data, profile.id, true).waiting.filter(s => s.schedule_id === schedule?.id).map(s => ({ key: `swap-${s.id}`, title: t('schedule.swapAsked', { to: nameOf(s.to_user), from: nameOf(s.from_user), date: fmtDayShort(s.date), time: timeRange(s.start_time, s.end_time) }), detail: t('schedule.swapAskedDetail'), action: () => navigate('/swaps'), actionLabel: t('schedule.review') })),
     ...requiredOpen.map(o => ({ bad: true, key: o.key, title: t('schedule.nobody', { day: dayShort(o.weekday), time: timeRange(o.start, o.end), name: o.name }), detail: why(o), action: () => setDialog({ type: 'assign', slot: o }) })),
     ...(othersMissing.length ? [{ key: 'missing', title: t('missing.title', { count: othersMissing.length }), detail: `${fmtList(othersMissing.map(m => m.name))}. ${assumes ? t('missing.assumedBuilt') : t('missing.leftOutBuilt')}`, control: <RemindButton weekStart={weekStart} /> }] : []),
     ...violations.filter(v => !(v.code === 'below_min_staff' && requiredOpen.length)).map((v, i) => ({ key: `v${i}`, title: violationText(v) })),

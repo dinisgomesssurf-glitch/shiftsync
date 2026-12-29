@@ -19,6 +19,7 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | `rules` | organization_id!, kind! (`cant_work_with`/`cant_be_alone`/`required_on_shift`/`max_shifts_week`), member_id!, other_member_id, params jsonb!, hard!, weight! | Members read; admins write |
 | `schedules` | organization_id!, kind! (`week`/`event`), period_start!, period_end!, event_id, published!, published_at, pending_approval!, version!, generated_at, last_notified_at, week_offset (legacy) | Members read; admins write. Unique (organization_id, period_start) for weeks |
 | `shifts` | schedule_id!, user_id (null = open shift), date!, day_index!, start_time!, end_time! (end ≤ start = overnight), kind! (`regular`/`trial`/`event`), break_minutes!, role_id, locked! | Members read; admins write |
+| `shift_swaps` | organization_id!, schedule_id!, from_user!, date!, start_time!, end_time!, note, status! (`open`/`taken`/`approved`/`declined`/`cancelled`), to_user, decided_by, emailed! (which emails went out), created_at!, updated_at! | No direct access for anyone; only through the swap functions below. Points at a shift by who, when and week, because `save_schedule` gives every shift a new id |
 | `schedule_runs` | schedule_id!, engine_version!, seed, score, result jsonb, explanations jsonb (the "why" report), duration_ms, created_by | Admins only |
 | `events` / `event_positions` / `event_responses` | Event mode (UI not built yet) | Members read; admins write; staff write their own response |
 | `personal_events` | Legacy Personal mode (removed from the UI) | Own only |
@@ -36,6 +37,10 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | `check_username_available(uname)` | anyone | No longer used by the app: sign-up makes the username from the person's name. |
 | `ensure_week_schedule(p_org, p_week_start)` | signed in, admin of org | Gets or creates the week's schedule row. |
 | `save_schedule(p_schedule_id, p_shifts, p_expected_version)` | signed in, admin of org | Replaces all shifts of a schedule in one transaction; raises `stale_version`; rejects non-members and dates outside the period. |
+| `list_shift_swaps(p_org, p_from)` | signed in, member of org | Open offers for everyone; taken and decided ones for the two people and managers. `live` = the shift is still there and published. |
+| `offer_shift(p_shift_id, p_note)`, `withdraw_shift_offer(p_swap_id)` | signed in, the shift's own person | Puts a published shift that hasn't started on offer, or takes it back. |
+| `take_shift(p_swap_id)`, `release_shift(p_swap_id)` | signed in, a colleague | Says yes to an offer (refused if they already work then), or changes their mind. Doesn't change the shift. |
+| `decide_shift_swap(p_swap_id, p_approve)` | signed in, admin of org | Approve or decline. The only swap function that writes to `shifts`; also raises `schedules.version`. |
 | `is_org_member(org)`, `is_org_admin(org)` | anyone (used by RLS) | Membership checks. |
 | `get_org_member_emails(org)` | service role only | Used by the `notify-schedule` and `notify-availability` edge functions. |
 | `handle_new_user()` | trigger | Creates the profile row on sign-up, from `name` and `username` in the user's metadata. The app also stores `lang` (`en`/`fr-CA`, for the auth emails) and `join_code` (an invite to use after confirming the email; cleared once used) there. |
@@ -45,4 +50,4 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 
 Applied from the dashboard in May 2026 (not in the repo): `multi_org_support_phase1_tables`, `multi_org_support_phase2_scope_and_migrate`, `multi_org_support_phase3_rls`, `availability_unique_include_org`, `join_codes_infinite_unique`, `profiles_add_username`, `schedules_track_notify`.
 
-In `supabase/migrations/`: `phase1_foundations`, `lock_down_functions`, `fix_create_organization_search_path`, `phase2_templates`, `usual_week_availability`.
+In `supabase/migrations/`: `phase1_foundations`, `lock_down_functions`, `fix_create_organization_search_path`, `phase2_templates`, `usual_week_availability`. Not applied yet (Dec 2026): `shift_swaps`.

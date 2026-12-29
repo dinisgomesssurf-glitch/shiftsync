@@ -3,6 +3,7 @@
 // without an account, and lets us check screens without touching real data.
 import { addDaysISO, weekStartOf } from '../lib/dates'
 import { t } from '../i18n'
+import { demoSwaps } from './demoSwaps'
 
 let seq = 1000
 const id = () => String(++seq)
@@ -58,6 +59,7 @@ db.weekRows.push({ id: id(), organization_id: ORG, user_id: 'zoe', week_start: a
   )
 }
 const isAdmin = () => db.members.find(m => m.id === db.me)?.role === 'admin'
+const swaps = demoSwaps(db, { id, wait, isAdmin })
 
 const listeners = new Set()
 const user = () => ({ id: db.me, email: `${db.me}@sunnyside.example` })
@@ -108,7 +110,7 @@ export const demoApi = {
   addShift: row => { const r = { kind: 'regular', break_minutes: 0, locked: false, ...row, id: id() }; db.shifts.push(r); return wait(r) },
   updateShift: (sid, patch) => { const r = db.shifts.find(s => s.id === sid); Object.assign(r, patch); return wait(r) },
   deleteShift: sid => { db.shifts = db.shifts.filter(s => s.id !== sid); return wait() },
-  setPublished: (sid, published) => { db.schedules.find(s => s.id === sid).published = published; return wait() },
+  setPublished: (sid, published) => { db.schedules.find(s => s.id === sid).published = published; if (published) swaps.addExamples(sid); return wait() },
   notify: () => wait({ sent: db.members.length }),
 
   saveHours: (_o, hours) => { db.hours = hours.map((h, i) => ({ ...h, day_index: i })); return wait() },
@@ -136,6 +138,8 @@ export const demoApi = {
     db.timeOff = db.timeOff.filter(t => t.id !== tid); return wait()
   },
   shiftsBetween: (_o, from, to) => wait(db.shifts.filter(s => s.date >= from && s.date <= to)),
+
+  ...swaps.api,
 
   remindAvailability: (_o, weekStart) => wait({
     sent: db.members.filter(m => m.id !== db.me && !db.defaults.some(r => r.user_id === m.id) && !db.weekRows.some(r => r.user_id === m.id && r.week_start === weekStart)).length,

@@ -23,6 +23,7 @@ Independent cafés, restaurants, bars and shops with 5–30 staff, mostly part-t
 | Minimum staff | Owner sets the fewest people while open; 1 is a valid, deliberate choice. |
 | Trial shifts | New hires do trial shifts (kind `trial`) that don't count towards cover and must overlap a senior colleague. |
 | Visual style | Warm and friendly. Personal mode was removed. |
+| Shift swaps | One person offers a shift, a colleague takes it, a manager approves, and only then does the schedule change. It's cover, not a trade: two people who trade make two offers. First version, details to confirm with Dinis: being outside your usual availability is a warning, not a block, when you take a shift yourself; a declined offer ends and the person keeps the shift; a manager who takes a shift gets it without a second approval. |
 | Hourly pay | Pilots track hourly rates, so labour cost is part of the engine. |
 
 ## Pilots
@@ -49,7 +50,7 @@ Defined in `src/engine/rulePacks.ts`: PT, ES, FR, DE, CA-QC, CA-ON, CA-BC. Each 
 ## Phase 3 — product flow (next)
 
 - [x] Time-off requests: staff request, manager approves (`/time-off`). Requests block scheduling unless declined (pending ones too). The person is emailed when a manager approves or declines (`notify-time-off` edge function).
-- [ ] Shift swaps and drops: offer a shift, eligible colleagues claim it, manager approves in one tap.
+- [x] Shift swaps: offer a shift, a colleague who can work it takes it, a manager approves in one tap (`/swaps`). Emails at each step (`notify-swap` edge function). Possible follow-up: a direct trade ("my Friday for your Saturday") as one step.
 - [ ] Event mode for the event organizer (tables `events`, `event_positions`, `event_responses` exist; `schedules.kind = 'event'`).
 - [ ] Overnight shifts drawn across midnight in the schedule grid.
 - [ ] iCal feed per person; PDF/print rota; CSV of hours for payroll.

@@ -338,6 +338,14 @@ button.chip:hover { filter: brightness(.96); }
 .day-card.away .d b { color: var(--ink-3); }
 .away-note { color: var(--warn); font-weight: 600; }
 
+/* ── Shift swaps ── */
+.chip-action { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: rgba(255,255,255,.6); color: inherit; font-size: 13px; font-weight: 650; text-decoration: none; }
+.chip-action:hover { background: rgba(255,255,255,.9); }
+.chip-action.on { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.swap-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 2px; }
+.swap-people > span { display: inline-flex; align-items: center; gap: 7px; }
+.swap-ok { color: var(--good); font-weight: 600; }
+
 /* ── Auth / wizard ── */
 .auth { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 .auth-form { display: grid; place-items: center; padding: 32px 24px; }

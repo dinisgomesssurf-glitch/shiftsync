@@ -6,6 +6,7 @@ import { Button, IconButton, LoadError, Segmented, Spinner, Tag } from '../ui/ki
 import WeekGrid from './schedule/WeekGrid'
 import { t } from '../i18n'
 import { timeOffOn } from '../lib/timeOff'
+import ShiftOffer from './swaps/ShiftOffer'
 
 export default function MyShifts() {
   const { org, profile } = useApp()
@@ -67,6 +68,7 @@ export default function MyShifts() {
                           <span>{timeRange(s.start_time, s.end_time)}
                             <small style={{ fontSize: 13 }}>{[roleName(s.role_id), s.break_minutes ? t('my.break', { minutes: s.break_minutes }) : null, others.length ? t('my.with', { names: others.join(', ') }) : null].filter(Boolean).join(' · ') || fmtHours((spanMinutes(s.start_time, s.end_time)) / 60)}</small>
                           </span>
+                          <ShiftOffer shift={s} />
                         </div>
                       )
                     })}

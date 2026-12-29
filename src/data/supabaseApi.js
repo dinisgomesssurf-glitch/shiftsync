@@ -2,9 +2,11 @@
 // directly; they use the hooks in ./hooks.js, which call these functions.
 // demoApi.js implements the same functions in memory.
 import { emailLink, supabase } from '../lib/supabase'
-import { addDaysISO, toMins } from '../lib/dates'
+import { addDaysISO, todayISO, toMins } from '../lib/dates'
+import { swapErrorText } from '../lib/swaps'
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data }
+const swapStep = async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw new Error(swapErrorText(error.message)); return data }
 
 export const supabaseApi = {
   // ── Session ──
@@ -163,6 +165,23 @@ export const supabaseApi = {
   shiftsBetween: async (orgId, from, to) => must(await supabase.from('shifts')
     .select('id, user_id, date, start_time, end_time, schedules!inner(organization_id, period_start)')
     .eq('schedules.organization_id', orgId).gte('date', from).lte('date', to)),
+
+  // ── Shift swaps ──
+  // Staff can't change shifts. Each step is a database function that checks who
+  // is asking; only decideSwap (managers) moves the shift to someone else.
+  getSwaps: async orgId => must(await supabase.rpc('list_shift_swaps', { p_org: orgId, p_from: addDaysISO(todayISO(), -14) })),
+  offerShift: (shiftId, note) => swapStep('offer_shift', { p_shift_id: shiftId, p_note: note || null }),
+  withdrawOffer: id => swapStep('withdraw_shift_offer', { p_swap_id: id }),
+  takeShift: id => swapStep('take_shift', { p_swap_id: id }),
+  releaseShift: id => swapStep('release_shift', { p_swap_id: id }),
+  decideSwap: (id, approve) => swapStep('decide_shift_swap', { p_swap_id: id, p_approve: approve }),
+  /** Emails whoever should hear about the last step, in lang ('en' | 'fr-CA'). Never throws: the step is saved either way. */
+  async notifySwap(id, lang) {
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-swap', { body: { swap_id: id, lang } })
+      return error ? null : data
+    } catch { return null }
+  },
 
   // ── Availability ──
   /** Emails everyone who hasn't said when they can work that week, in lang. Never throws. */
