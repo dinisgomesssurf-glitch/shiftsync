@@ -4,8 +4,8 @@ import { todayISO } from '../lib/dates'
 import { countNew, groupSwaps } from '../lib/swaps'
 import { Avatar, Menu, Segmented } from '../ui/kit'
 import Icon from '../ui/Icon'
-import LanguageSwitch, { languageMenuItem } from '../ui/LanguageSwitch'
-import { t, useI18n } from '../i18n'
+import { languageMenuItem } from '../ui/LanguageSwitch'
+import { LOCALES, t, useI18n } from '../i18n'
 
 export function Brand() {
   return (
@@ -86,12 +86,16 @@ export default function Shell() {
 function DemoBar() {
   const { isManager } = useApp()
   const navigate = useNavigate()
+  const { locale, setLocale } = useI18n()
+  const other = LOCALES.find(l => l.code !== locale)
   return (
     <div className="demo-bar">
-      <span>{t('demo.bar')}</span>
+      <span className="demo-long">{t('demo.bar')}</span><span className="demo-short">{t('demo.short')}</span>
       <Segmented label={t('demo.viewAs')} value={isManager ? 'm' : 's'} options={[['m', t('demo.manager')], ['s', t('demo.staff')]]}
         onChange={v => { api.demoSwitchUser(v === 'm' ? 'maya' : 'zoe'); navigate('/') }} />
-      <LanguageSwitch />
+      <button type="button" className="demo-lang" lang={other.code} aria-label={other.label} onClick={() => setLocale(other.code)}>
+        <span className="demo-long">{other.label}</span><span className="demo-short">{other.code.slice(0, 2).toUpperCase()}</span>
+      </button>
     </div>
   )
 }

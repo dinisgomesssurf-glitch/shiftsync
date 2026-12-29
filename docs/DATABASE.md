@@ -13,7 +13,7 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | `job_roles` / `member_roles` | name, color / user_id, role_id, is_primary | Members read; admins write |
 | `day_settings` | organization_id!, day_index! (0 = Mon), open_time!, close_time!, week_offset! (always 0) | Opening hours. Closed day = open_time equals close_time. Unique (organization_id, week_offset, day_index) |
 | `shift_templates` | organization_id!, weekday!, name!, start_time!, end_time!, role_id, min_workers!, target_workers!, break_minutes!, kind! | The usual shifts. Members read; admins write |
-| `availability_default` | organization_id!, user_id!, weekday!, start_time!, end_time! | A person's usual week. `00:00–00:00` = any time. Team reads; own write |
+| `availability_default` | organization_id!, user_id!, weekday!, start_time!, end_time! | A person's usual week. `00:00–00:00` = any time. One row with `99:99` = can't work any day. Team reads; own write |
 | `availability` | organization_id!, user_id!, week_start! (Monday), day_index!, slot_index!, is_available!, start_time!, end_time!, week_offset (legacy) | Changes for one specific week; override the usual week. Team reads; own write |
 | `time_off` | organization_id!, user_id!, start_date!, end_date!, reason, status! (`pending`/`approved`/`rejected`), decided_by, decided_at | Own or admin read; request own (pending only); admins decide |
 | `rules` | organization_id!, kind! (`cant_work_with`/`cant_be_alone`/`required_on_shift`/`max_shifts_week`), member_id!, other_member_id, params jsonb!, hard!, weight! | Members read; admins write |
@@ -34,7 +34,7 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | --- | --- | --- |
 | `create_organization(org_name)` | signed in | Creates a business and a unique join code, makes the caller admin. search_path includes `extensions`. |
 | `join_organization_by_code(code)` | signed in | Adds the caller as a member. |
-| `check_username_available(uname)` | anyone | Used on sign-up. |
+| `check_username_available(uname)` | anyone | No longer used by the app: sign-up makes the username from the person's name. |
 | `ensure_week_schedule(p_org, p_week_start)` | signed in, admin of org | Gets or creates the week's schedule row. |
 | `save_schedule(p_schedule_id, p_shifts, p_expected_version)` | signed in, admin of org | Replaces all shifts of a schedule in one transaction; raises `stale_version`; rejects non-members and dates outside the period. |
 | `list_shift_swaps(p_org, p_from)` | signed in, member of org | Open offers for everyone; taken and decided ones for the two people and managers. `live` = the shift is still there and published. |
@@ -42,8 +42,8 @@ Snapshot of the live Supabase database (project `goubymjacnemggyhmonu`), taken 1
 | `take_shift(p_swap_id)`, `release_shift(p_swap_id)` | signed in, a colleague | Says yes to an offer (refused if they already work then), or changes their mind. Doesn't change the shift. |
 | `decide_shift_swap(p_swap_id, p_approve)` | signed in, admin of org | Approve or decline. The only swap function that writes to `shifts`; also raises `schedules.version`. |
 | `is_org_member(org)`, `is_org_admin(org)` | anyone (used by RLS) | Membership checks. |
-| `get_org_member_emails(org)` | service role only | Used by the `notify-schedule` edge function. |
-| `handle_new_user()` | trigger | Creates the profile row on sign-up. |
+| `get_org_member_emails(org)` | service role only | Used by the `notify-schedule` and `notify-availability` edge functions. |
+| `handle_new_user()` | trigger | Creates the profile row on sign-up, from `name` and `username` in the user's metadata. The app also stores `lang` (`en`/`fr-CA`, for the auth emails) and `join_code` (an invite to use after confirming the email; cleared once used) there. |
 | `fill_week_start`, `fill_schedule_period`, `fill_shift_date`, `lisbon_monday` | triggers/helpers | Fill date columns for older clients. |
 
 ## Migration history (live database)

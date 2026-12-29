@@ -9,9 +9,21 @@ import { t } from '../i18n'
 export const IS_DEMO = typeof window !== 'undefined' && /^\/demo(\/|$)/.test(window.location.pathname)
 export const api = IS_DEMO ? demoApi : supabaseApi
 
-/** Who is signed in. status: 'loading' | 'out' | 'in' */
+const RESETTING = 'shiftsync.resetting' // survives a reload halfway through choosing a new password
+const resetting = {
+  get: () => { try { return sessionStorage.getItem(RESETTING) === '1' } catch { return false } },
+  set: on => { try { if (on) sessionStorage.setItem(RESETTING, '1'); else sessionStorage.removeItem(RESETTING) } catch { /* private mode */ } },
+}
+
+/**
+ * Who is signed in. status: 'loading' | 'out' | 'in'.
+ * newPassword is true after opening a "reset your password" email, until passwordDone().
+ */
 export function useSession() {
   const [state, setState] = useState({ status: 'loading', profile: null })
+  const [newPassword, setNewPassword] = useState(() => api.emailLink().resetPassword || resetting.get())
+  useEffect(() => { resetting.set(newPassword) }, [newPassword])
+  const passwordDone = useCallback(() => setNewPassword(false), [])
   const load = useCallback(async user => {
     if (!user) return setState({ status: 'out', profile: null })
     try {
@@ -24,9 +36,13 @@ export function useSession() {
     let last
     const apply = user => { if (user?.id !== last?.id || !user) { last = user; load(user) } }
     api.getSession().then(apply)
-    return api.onAuthChange(apply)
+    return api.onAuthChange((user, event) => {
+      if (event === 'PASSWORD_RECOVERY') setNewPassword(true)
+      if (event === 'SIGNED_OUT') setNewPassword(false)
+      apply(user)
+    })
   }, [load])
-  return state
+  return { ...state, newPassword, passwordDone }
 }
 
 export const AppContext = createContext(null)
