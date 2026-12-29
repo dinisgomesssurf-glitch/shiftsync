@@ -1,7 +1,7 @@
 // Every database call the app makes, in one place. Pages never import supabase
 // directly; they use the hooks in ./hooks.js, which call these functions.
 // demoApi.js implements the same functions in memory.
-import { supabase } from '../lib/supabase'
+import { emailLink, supabase } from '../lib/supabase'
 import { addDaysISO, toMins } from '../lib/dates'
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data }
@@ -13,18 +13,23 @@ export const supabaseApi = {
     return data.session?.user || null
   },
   onAuthChange(cb) {
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => cb(session?.user || null))
+    const { data } = supabase.auth.onAuthStateChange((event, session) => cb(session?.user || null, event))
     return () => data.subscription.unsubscribe()
   },
   async getProfile(user) {
     const p = must(await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle())
-    return p ? { ...p, email: user.email } : null
+    return p ? { ...p, email: user.email, inviteCode: user.user_metadata?.join_code || null } : null
   },
   signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
   signUp: (email, password, meta) => supabase.auth.signUp({ email, password, options: { data: { ...meta, role: 'member' }, emailRedirectTo: window.location.origin } }),
-  resend: email => supabase.auth.resend({ type: 'signup', email }),
-  usernameAvailable: async uname => must(await supabase.rpc('check_username_available', { uname })),
+  resend: email => supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin } }),
   signOut: () => supabase.auth.signOut(),
+  /** How this page was opened, if from a link in an email: { resetPassword, expired }. */
+  emailLink: () => emailLink,
+  sendPasswordReset: email => supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }),
+  setPassword: password => supabase.auth.updateUser({ password }),
+  /** The invite code someone signed up with travels with their account, so it also works when they confirm on another device. Clear it once used. */
+  clearInviteCode: () => supabase.auth.updateUser({ data: { join_code: null } }),
 
   // ── Businesses ──
   async listOrgs(userId) {
@@ -105,9 +110,10 @@ export const supabaseApi = {
   deleteShift: async id => must(await supabase.from('shifts').delete().eq('id', id)),
   setPublished: async (scheduleId, published) => must(await supabase.from('schedules')
     .update({ published, pending_approval: false, ...(published ? { published_at: new Date().toISOString() } : {}) }).eq('id', scheduleId)),
-  async notify(scheduleId, changeType) {
+  /** Emails the team their week, in lang ('en' | 'fr-CA'). Never throws: the week is published either way. */
+  async notify(scheduleId, changeType, lang) {
     try {
-      const { data, error } = await supabase.functions.invoke('notify-schedule', { body: { schedule_id: scheduleId, change_type: changeType } })
+      const { data, error } = await supabase.functions.invoke('notify-schedule', { body: { schedule_id: scheduleId, change_type: changeType, lang } })
       return error ? null : data
     } catch { return null }
   },
@@ -159,6 +165,13 @@ export const supabaseApi = {
     .eq('schedules.organization_id', orgId).gte('date', from).lte('date', to)),
 
   // ── Availability ──
+  /** Emails everyone who hasn't said when they can work that week, in lang. Never throws. */
+  async remindAvailability(orgId, weekStart, lang) {
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-availability', { body: { organization_id: orgId, week_start: weekStart, lang } })
+      return error ? null : data
+    } catch { return null }
+  },
   async saveUsualWeek(orgId, userId, rows) {
     must(await supabase.from('availability_default').delete().eq('organization_id', orgId).eq('user_id', userId))
     if (rows.length) must(await supabase.from('availability_default').insert(rows.map(r => ({ ...r, organization_id: orgId, user_id: userId }))))

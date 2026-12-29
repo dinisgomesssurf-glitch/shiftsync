@@ -71,6 +71,8 @@ function interpolate(msg, vars) {
 
 /** Numbers in the current language: 12.5 → "12.5" or "12,5". */
 export const fmtNumber = (n, opts) => new Intl.NumberFormat(intlLocale(), opts).format(n)
+/** ["Alice", "Théo", "Léo"] → "Alice, Théo and Léo" or "Alice, Théo et Léo". */
+export const fmtList = items => new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(items)
 /** Money without cents: "$1,234" or "1 234 $". */
 export function fmtMoney(amount, currency) {
   try { return new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: currency || 'EUR', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(amount) }
